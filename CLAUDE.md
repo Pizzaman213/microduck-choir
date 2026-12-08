@@ -81,3 +81,33 @@ Other tools:
   branch changes only those, `stage` merges it into main directly.
 - The installer cannot delete files. Plain-copy folders in `.claude/worktrees/` from before
   2026-12-08 are out of date: do not ship from them.
+
+## Rendering parts of the video and looking at them (the `microduck-render` MCP)
+
+To check how a change looks, render only the part of the song it touches. Use the `microduck-render`
+MCP server (`/home/connor3090/omniverse/microduck-render-mcp/server.py`, registered in Claude Code at
+user scope). It talks to the studio server on port 8765 and pulls frames with the `isaac-sim`
+container's ffmpeg.
+
+- `song_map`: every section with its bars and song times. Start here to pick what to render.
+- `render_part`: render ONE of `section` (`7` or `"solo"`), `bar_from`/`bar_to` (inclusive; `25.5` is
+  bar 25 beat 3) or `start`/`end` (song seconds). `look`: `draft` (360p, fastest), `preview` (720p,
+  8 s at most), `rt` (1080p), `path`/`blur` (slow). The clip starts 2 s early so the ducks settle
+  on the song's poses. It waits, then checks the file.
+- `wait_for_render`, `render_status`: a render that is already running, and what Isaac is doing.
+- `list_renders`: the latest videos, the song span each one holds, and whether each is whole or cut short.
+- `view_frames(song_times)`: frames at song times, as images. `contact_sheet(song_from, song_to)`: a
+  grid of frames over a stretch, for motion.
+
+Every time these tools take is song time (seconds from the start of `song.wav`). They convert to video time
+themselves: a full render's video time is song time + 1.75 s (`take.LEAD` 2 s, less the 0.25 s trim).
+
+Rules:
+- Check the result. A video at a few fps with identical frames was cut short: an install or reload
+  during the render, or a cancelled capture. `render_part` and `list_renders` mark these BROKEN. Render
+  again; never show one as the result.
+- An install reloads the extension and cancels any render that is running. Don't stage or install while a
+  render you or another session started is going (`render_status`).
+- Prefer a part over the whole song: a full `rt` render takes about 25 minutes.
+- Isaac's own MCP extension (`isaac.sim.mcp_extension`, port 8766, the `isaac-sim` MCP tools) is
+  switched on by this extension at startup. With it you can inspect the stage and run scripts.
