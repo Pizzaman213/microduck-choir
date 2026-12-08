@@ -565,6 +565,8 @@ class MicroduckChoirExtension(omni.ext.IExt):
                 await app.next_update_async()
                 if self._choir is not None and not self._choir.busy and self._choir.pending is None:
                     break
+            if start > 0 and self._choir is not None:
+                self._choir.carol_seek()             # a part of the song: put the ducks where the song has them
             out = await render(self._take, ROOT + "/Camera", RENDERS, look=look, size=size, status=say,
                                start=start, end=end)
             name = os.path.basename(out)
