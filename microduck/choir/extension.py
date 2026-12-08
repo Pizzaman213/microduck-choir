@@ -46,6 +46,7 @@ class MicroduckChoirExtension(omni.ext.IExt):
         self._scene.bind_takes(self)
         self._scene.show_take(self._take)
         self._sections_frame.rebuild()
+        self._add_menu()
         self._sub = app.get_update_event_stream().create_subscription_to_pop(self._on_update, name="microduck choir")
         self._start_server(DEFAULT_PORT)
 
@@ -54,6 +55,7 @@ class MicroduckChoirExtension(omni.ext.IExt):
             self._full_screen(False)              # never leave Kit with its panels hidden
         except Exception:  # noqa: BLE001
             pass
+        self._remove_menu()
         self._sub = None
         try:
             from . import realism
@@ -67,6 +69,74 @@ class MicroduckChoirExtension(omni.ext.IExt):
         if self._server:
             self._server.stop()
         self._server, self._window = None, None
+
+    # ---- Window menu: Window > Microduck > Microduck Choir / Scene ----
+    MENU = "Window"
+
+    def _panels(self):
+        scene = getattr(self, "_scene", None)
+        return {"Microduck Choir": getattr(self, "_window", None),
+                "Scene": getattr(scene, "window", None) if scene else None}
+
+    def _panel_shown(self, name):
+        w = self._panels().get(name)
+        return bool(w is not None and w.visible)
+
+    def _toggle_panel(self, name):
+        """Show (and bring to the front) a closed or hidden panel; hide it if it is showing."""
+        w = self._panels().get(name)
+        if w is None:
+            self._log(f"{name}: no such window (reload the extension)")
+            return
+        if w.visible:
+            w.visible = False
+            return
+        w.visible = True
+        try:
+            w.focus()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _add_menu(self):
+        self._menu = None
+        try:
+            import omni.kit.menu.utils as mu
+            from omni.kit.menu.utils import MenuItemDescription
+        except ImportError:                         # no menu bar in this app: the panels still open on startup
+            return
+        owner = self._ext_id.rsplit("-", 1)[0]
+        items = []
+        for action, n in (("toggle_choir_panel", "Microduck Choir"), ("toggle_scene_panel", "Scene")):
+            click = {"onclick_fn": lambda *_, n=n: self._toggle_panel(n)}
+            try:                                    # Kit's way: the menu runs a registered action
+                import omni.kit.actions.core as actions
+                actions.get_action_registry().register_action(
+                    owner, action, lambda n=n: self._toggle_panel(n), display_name=f"Show/hide {n}",
+                    description=f"Show or hide the {n} panel")
+                click = {"onclick_action": (owner, action)}
+            except Exception:  # noqa: BLE001     (no action registry: the old callback)
+                pass
+            items.append(MenuItemDescription(name=n, ticked_fn=lambda n=n: self._panel_shown(n), **click))
+        self._menu = [MenuItemDescription(name="Microduck", sub_menu=items)]
+        try:
+            mu.add_menu_items(self._menu, self.MENU)
+        except Exception as e:  # noqa: BLE001
+            self._menu = None
+            self._log(f"Window menu: {e}")
+
+    def _remove_menu(self):
+        if getattr(self, "_menu", None):
+            try:
+                import omni.kit.menu.utils as mu
+                mu.remove_menu_items(self._menu, self.MENU)
+            except Exception:  # noqa: BLE001
+                pass
+            self._menu = None
+        try:
+            import omni.kit.actions.core as actions
+            actions.get_action_registry().deregister_all_actions_for_extension(self._ext_id.rsplit("-", 1)[0])
+        except Exception:  # noqa: BLE001
+            pass
 
     # ---- ui ----
     def _build_ui(self):
