@@ -63,16 +63,17 @@ MALLOW_R, MALLOW_HH, MALLOW_BEVEL = 0.0055, 0.0045, 0.0018    # mini marshmallow
 MARSHMALLOWS = ((0.012, 0.010, 85, 0, 20), (-0.015, 0.005, 10, 6, -15), (0.002, -0.017, 80, 12, 60),
                 (-0.005, 0.021, 15, -8, 40), (0.021, -0.012, 88, 0, -35))    # x, y (mug frame), rotate xyz
 MALLOW_Z = COCOA_Z + 0.001             # each floats about 40% under
-WISPS = 4                              # steam off a mug: a few thin wisps, not a column of puffs
-WISP_PUFFS = 28                        # small soft beads along each wisp; they overlap into a strand
-WISP_CYCLE = 5.5                       # s: each wisp comes and goes on its own, so it never looks steady
+WISPS = 3                              # steam off a mug: a few thin wisps, not a column of puffs
+WISP_PUFFS = 44                        # soft beads along each wisp, close enough to melt into one strand
+WISP_CYCLE = 6.5                       # s: each wisp comes and goes on its own, so it never looks steady
 STEAM_N = WISPS * WISP_PUFFS
-STEAM_LIFE = 3.2                       # s for a bead to climb its wisp and thin out
-STEAM_RISE = 0.065                     # m: gone a few cm over the rim
-STEAM_OPACITY = (0.035, 0.02, 0.008)   # the fade, one look per step (a puff can't have its own opacity)
-STEAM_SIZE = (0.0012, 0.0055)          # bead radius at the cocoa and at the top: thin, then spreading
-STEAM_STRETCH = 2.2                    # beads are drawn out upward, so the strand reads as a wisp
+STEAM_LIFE = 3.6                       # s for a bead to climb its wisp and thin out
+STEAM_RISE = 0.07                      # m: gone a few cm over the rim
+STEAM_OPACITY = (0.03, 0.018, 0.008)   # per shell, by height; they stack where beads overlap (~15% at most)
+STEAM_SIZE = (0.0015, 0.008)           # bead radius at the cocoa and at the top: thin, then spreading
+STEAM_STRETCH = 1.6                    # beads drawn out upward a little, so the strand reads as a wisp
 STEAM_LEAN = 0.25                      # how much of the breeze it takes: it hangs near the mug, clear of the lane
+STEAM_LOOK = "soft-2"                  # bump when the steam's build changes: upgrade_steam rebuilds older sets
 PINECONES = (("PineconeA", 0.06, 0.57, 30.0, 0.075), ("PineconeB", -0.09, 0.68, -50.0, 0.065))
 LANTERN = (0.24, 0.80, 20.0)         # front right: the march comes in from the left
 # the room
@@ -135,11 +136,7 @@ def _materials(st, root):
     cocoa.CreateInput("ior", Sdf.ValueTypeNames.Float).Set(1.33)
     cocoa.CreateInput("clearcoat", Sdf.ValueTypeNames.Float).Set(1.0)              # a wet film: sharp window glints
     cocoa.CreateInput("clearcoatRoughness", Sdf.ValueTypeNames.Float).Set(0.02)
-    for k, opacity in enumerate(STEAM_OPACITY):                   # steam: one look per fade step
-        name = f"Steam{k}"
-        m[name] = pbr(st, root, name, (0.93, 0.94, 0.96), 1.0)          # lit by the scene, no glow of its own
-        sh = UsdShade.Shader(st.GetPrimAtPath(f"{root}{christmas.LOOKS}/{name}/Surface"))
-        sh.CreateInput("opacity", Sdf.ValueTypeNames.Float).Set(opacity)
+    m.update(_steam_looks(st, root))
     return m
 
 
@@ -614,8 +611,9 @@ def _hash01(*v):
 
 
 def steam_pose(t, yaw=MUG[2]):
-    """The steam over the cocoa at song time t (pure), in the mug's frame: WISPS thin strands that rise,
-    curl wider as they climb, sway with the breeze and come and go.
+    """The steam over the cocoa at song time t (pure), in the mug's frame: WISPS soft strands that rise,
+    wander (x and y on their own uneven sways, so never a corkscrew), spread as they cool, tear apart near
+    the top, lean with the breeze, and come and go.
     Returns positions (N,3), scales (N,3), proto index (N,) - 0 thickest, 2 faintest."""
     from .snowflakes import breeze
     w = breeze(t)
@@ -627,25 +625,61 @@ def steam_pose(t, yaw=MUG[2]):
         u = t / WISP_CYCLE + k / WISPS
         cycle = math.floor(u)
         life = math.sin(math.pi * (u - cycle)) ** 2           # the wisp fades in and out
-        r0 = 0.022 * math.sqrt(_hash01(k, cycle, 1))           # where it leaves the cocoa
-        a0 = 2 * math.pi * _hash01(k, cycle, 2)
-        bx, by = r0 * math.cos(a0), r0 * math.sin(a0)
-        phi = 2 * math.pi * _hash01(k, cycle, 3)
-        turn = 1.0 if _hash01(k, cycle, 4) < 0.5 else -1.0     # which way it curls
+        h = [_hash01(k, cycle, q) for q in range(12)]
+        r0 = 0.020 * math.sqrt(h[0])                           # where it leaves the cocoa
+        bx, by = r0 * math.cos(2 * math.pi * h[1]), r0 * math.sin(2 * math.pi * h[1])
+        fx, gx = 4.0 + 3.0 * h[2], 9.0 + 5.0 * h[3]            # sway along the strand, two uneven waves per axis
+        fy, gy = 3.5 + 3.0 * h[4], 8.0 + 6.0 * h[5]
+        px, qx, py, qy, pb = (2 * math.pi * h[q] for q in range(6, 11))
         for j in range(WISP_PUFFS):
             i = k * WISP_PUFFS + j
             a = (t / STEAM_LIFE + j / WISP_PUFFS) % 1.0            # 0 at the cocoa, 1 gone
-            curl = 0.003 + 0.012 * a ** 1.3                        # tight near the cocoa, wider as it cools
-            ang = turn * (9.0 * a - 0.8 * t) + phi                 # the strand's shape drifts: it sways and curls
-            x = bx + curl * math.cos(ang) + STEAM_LEAN * wx * a * STEAM_LIFE
-            y = by + curl * math.sin(ang) + STEAM_LEAN * wy * a * STEAM_LIFE
+            amp = 0.0015 + 0.016 * a ** 1.5                        # still near the cocoa, wandering as it cools
+            x = bx + amp * (0.65 * math.sin(fx * a - 0.9 * t + px) + 0.35 * math.sin(gx * a - 1.7 * t + qx))
+            y = by + amp * (0.65 * math.sin(fy * a - 0.7 * t + py) + 0.35 * math.sin(gy * a - 1.3 * t + qy))
+            x += STEAM_LEAN * wx * a * STEAM_LIFE
+            y += STEAM_LEAN * wy * a * STEAM_LIFE
             pos[i] = (x, y, COCOA_Z + 0.002 + STEAM_RISE * a)
             fade_in = min(1.0, a / 0.12)                       # it appears just over the surface
-            r = (STEAM_SIZE[0] + (STEAM_SIZE[1] - STEAM_SIZE[0]) * a ** 0.8) * fade_in * life
-            r = 0.0 if (a > 0.96 or life < 0.08) else r
+            tear = 1.0 if a < 0.45 else min(1.0, max(0.0, 0.55 + 0.9 * math.sin(7.0 * a - 1.1 * t + pb)))
+            r = (STEAM_SIZE[0] + (STEAM_SIZE[1] - STEAM_SIZE[0]) * a ** 0.8) * fade_in * life * tear
+            r = 0.0 if (a > 0.96 or r < 0.0004) else r
             scale[i] = (r, r, r * STEAM_STRETCH)
             proto[i] = 0 if a < 0.4 else (1 if a < 0.72 else 2)
     return pos, scale, proto
+
+
+def _steam_looks(st, root):
+    """The steam's looks, one per fade step. RTX ignores UsdPreviewSurface opacity (the beads drew solid
+    grey), so each also gets an OmniPBR on the "mdl" context with real fractional opacity; the preview
+    surface stays for Storm. RTX blends partial opacity only with fractional cutout opacity on."""
+    from .surfaces import _connect, _shader
+    pbr = christmas._pbr
+    m = {}
+    for k, opacity in enumerate(STEAM_OPACITY):
+        name = f"Steam{k}"
+        mat = m[name] = pbr(st, root, name, (0.93, 0.94, 0.96), 1.0)     # lit by the scene, no glow of its own
+        sh = UsdShade.Shader(st.GetPrimAtPath(f"{root}{christmas.LOOKS}/{name}/Surface"))
+        sh.CreateInput("opacity", Sdf.ValueTypeNames.Float).Set(opacity)
+        mdl = _shader(st, str(mat.GetPath()), "OmniPBR.mdl", "OmniPBR")
+        f, F = mdl.CreateInput, Sdf.ValueTypeNames.Float
+        f("diffuse_color_constant", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.93, 0.94, 0.96))
+        f("reflection_roughness_constant", F).Set(1.0)
+        f("specular_level", F).Set(0.0)                               # no glints: vapour, not glass
+        f("enable_opacity", Sdf.ValueTypeNames.Bool).Set(True)
+        f("opacity_constant", F).Set(float(opacity))
+        f("opacity_threshold", F).Set(0.0)                            # 0: fractional, not a cut-out
+        _connect(mat, mdl)
+    _fractional_opacity()
+    return m
+
+
+def _fractional_opacity():
+    try:
+        import carb.settings
+        carb.settings.get_settings().set("/rtx/raytracing/fractionalCutoutOpacity", True)
+    except Exception:  # noqa: BLE001     (no Kit: tests)
+        pass
 
 
 def _steam(st, path, m):
@@ -662,8 +696,27 @@ def _steam(st, path, m):
             UsdGeom.PrimvarsAPI(prim).CreatePrimvar("doNotCastShadows", Sdf.ValueTypeNames.Bool).Set(True)
         protos.append(pp)
     inst.CreatePrototypesRel().SetTargets([Sdf.Path(p) for p in protos])
+    inst.GetPrim().CreateAttribute("microduck:steamLook", Sdf.ValueTypeNames.String, custom=True).Set(STEAM_LOOK)
     _write_steam(inst, 0.0)
     return inst
+
+
+def upgrade_steam(st, root, log=print):
+    """A set built with older steam (solid-looking beads): rebuild the mug's steam and its looks in place.
+    Returns True if it changed anything."""
+    mp = set_path(root) + "/Props/Mug"
+    if not st.GetPrimAtPath(mp):
+        return False
+    old = st.GetPrimAtPath(mp + "/Steam")
+    mark = old.GetAttribute("microduck:steamLook") if old else None
+    if mark and mark.Get() == STEAM_LOOK:
+        _fractional_opacity()                         # the setting is per session: keep it on
+        return False
+    if old:
+        st.RemovePrim(mp + "/Steam")
+    _steam(st, mp + "/Steam", _steam_looks(st, root))
+    log("Mug: steam upgraded in place (soft, see-through wisps)")
+    return True
 
 
 def _write_steam(inst, t):
@@ -1258,6 +1311,10 @@ class Props:
             upgrade_candle(stage, root, log)
         except Exception as e:  # noqa: BLE001
             log(f"Lantern candle upgrade: {e}")
+        try:
+            upgrade_steam(stage, root, log)
+        except Exception as e:  # noqa: BLE001
+            log(f"Mug steam upgrade: {e}")
 
     # ---- events ----
     def on_event(self, ev, duck_paths):
