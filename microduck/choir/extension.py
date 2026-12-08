@@ -35,6 +35,8 @@ class MicroduckChoirExtension(omni.ext.IExt):
             with open(last) as f:
                 p = f.read().strip()
             self._usd = p if os.path.isfile(p) else None
+        from . import lens
+        lens.reset_exposure(self._log)           # never start from a reload's leftover raised ISO
         self._band = StandBand(CACHE, log=self._log)
         self._build_ui()
         from .scene_panel import ScenePanel
@@ -57,6 +59,11 @@ class MicroduckChoirExtension(omni.ext.IExt):
             pass
         self._remove_menu()
         self._sub = None
+        try:
+            from . import lens
+            lens.reset_exposure(self._log)       # hand Kit back its own exposure
+        except Exception:  # noqa: BLE001
+            pass
         try:
             from . import realism
             realism.shutdown()                    # give Kit its own render settings back

@@ -283,6 +283,23 @@ class Film:
 BASE_ISO = 100.0                               # Kit's own default film ISO; LOOK's stops are relative to it
 
 
+def reset_exposure(log=print):
+    """Put the film ISO back to BASE_ISO. A reload can leave the last camera rig's raised ISO in the
+    setting, and nothing resets it in live mode (2026-12-08 the stage sat at ISO 6400, 64x too bright).
+    Called when the extension starts and stops. Returns the ISO it found."""
+    try:
+        import carb.settings
+        s = carb.settings.get_settings()
+        iso = s.get("/rtx/post/tonemap/filmIso")
+        if iso is not None and abs(float(iso) - BASE_ISO) > 1e-3:
+            s.set("/rtx/post/tonemap/filmIso", BASE_ISO)
+            log(f"Exposure: film ISO {float(iso):.0f} reset to {BASE_ISO:.0f}")
+        return iso
+    except Exception as e:  # noqa: BLE001
+        log(f"Exposure reset: {e}")
+        return None
+
+
 def ffmpeg_finish(cfg=None):
     """The ffmpeg video filter for the film finish (grain, vignette), or None."""
     cfg = cfg or look()
