@@ -83,7 +83,8 @@ class MicroduckChoirExtension(omni.ext.IExt):
     MCP_EXT = "isaac.sim.mcp_extension"
 
     def _enable_mcp(self):
-        """Switch on isaac.sim.mcp_extension if it is installed here and not running yet."""
+        """Switch on isaac.sim.mcp_extension if it is installed here and not running yet. Kit registers
+        an added folder a few frames later, so the switch-on waits and retries."""
         try:
             if not os.path.isdir(os.path.join(self.MCP_EXTS, self.MCP_EXT)):
                 return
@@ -91,12 +92,29 @@ class MicroduckChoirExtension(omni.ext.IExt):
             if mgr.is_extension_enabled(self.MCP_EXT):
                 return
             mgr.add_path(self.MCP_EXTS)
-            if mgr.set_extension_enabled_immediate(self.MCP_EXT, True):
-                self._log("Isaac MCP extension on (port 8766)")
-            else:
-                self._log("Isaac MCP extension would not start: see Window > Extensions")
+            import asyncio
+            asyncio.ensure_future(self._enable_mcp_async(mgr))
         except Exception as e:  # noqa: BLE001
             self._log(f"Isaac MCP extension: {e}")
+
+    async def _enable_mcp_async(self, mgr, tries=20):
+        app = omni.kit.app.get_app()
+        for _ in range(tries):
+            for _ in range(15):                     # about a quarter of a second between tries
+                await app.next_update_async()
+            try:
+                if mgr.is_extension_enabled(self.MCP_EXT):
+                    return
+                if self.MCP_EXT in {e.get("name") for e in mgr.get_extensions()}:
+                    if mgr.set_extension_enabled_immediate(self.MCP_EXT, True):
+                        self._log("Isaac MCP extension on (port 8766)")
+                    else:
+                        self._log("Isaac MCP extension would not start: see Window > Extensions")
+                    return
+            except Exception as e:  # noqa: BLE001
+                self._log(f"Isaac MCP extension: {e}")
+                return
+        self._log(f"Isaac MCP extension: {self.MCP_EXT} not found in {self.MCP_EXTS}")
 
     # ---- Window menu: Window > Microduck > Microduck Choir / Scene ----
     MENU = "Window"
