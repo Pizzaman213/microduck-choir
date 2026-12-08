@@ -1,6 +1,7 @@
 """A tiny web server inside Isaac Sim: it serves the duck studio to Chrome and takes each frame of
 beak and head moves the page posts back. Standard library only; runs on a background thread.
 The newest frame wins; the app's update loop reads it on the main thread."""
+import hashlib
 import json
 import os
 import socket
@@ -14,6 +15,45 @@ LINK_TAG = b'<script src="isaac-link.js"></script>'
 LOOKS = ("draft", "preview", "intro", "rt", "path", "blur")
 SIZES = ("1080p30", "1080p60", "4k30")
 UPDATE_ROOTS = ("web/", "microduck/choir/", "assets/", "docs/", "config/extension.toml")
+
+
+BASE_HEADER = "X-Update-Base"   # JSON {file: sha256 of the copy the update was built on, or null for a new file}
+SHIP_HINT = "ship with tools/ship.py from an up-to-date branch (see CLAUDE.md)"
+
+
+def file_sha(path):
+    """sha256 hex of a file, or None if there is no such file."""
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except FileNotFoundError:
+        return None
+
+
+def stale_files(root, files, base):
+    """The update's files whose running copy is not the one the update was built on: [{file, why}].
+    Installing one of those would undo whatever changed it since, so the update must be rebuilt."""
+    out = []
+    for name in files:
+        if name not in base:
+            out.append({"file": name, "why": "the update gives no base for it"})
+            continue
+        now = file_sha(os.path.join(root, *name.split("/")))
+        if now != base[name]:
+            why = ("changed since the update was built" if now and base[name] else
+                   "exists now (the update thought it was new)" if now else "is gone from the running folder")
+            out.append({"file": name, "why": why})
+    return out
+
+
+def read_pending(update_dir):
+    """The staged update's meta, or None."""
+    try:
+        with open(os.path.join(update_dir, "pending.json")) as f:
+            meta = json.load(f)
+        return meta if os.path.isfile(os.path.join(update_dir, "pending.tar.xz")) else None
+    except (OSError, ValueError):
+        return None
 
 
 def check_update(data):
@@ -52,6 +92,8 @@ class FrameBox:
         self.update_stamp = 0.0
         self.lab_request = None        # a lab.py experiment to start (cleaned): Isaac picks it up
         self.lab_result = None         # the last one's result, set by Isaac
+        self.install_request = None    # /api/install: the sha of the staged update to install (Isaac does it)
+        self.reload_request = False    # /api/reload: reload the extension on Isaac's next frame
 
     def put(self, frame):
         with self._lock:
@@ -230,6 +272,12 @@ def make_handler(web_dir, box, status, take_dir, carol=None):
                 return self._json({"ok": True, "lab": req})
             if self.path.startswith("/api/update"):
                 return self._update()
+            if self.path.startswith("/api/install"):
+                return self._install()
+            if self.path.startswith("/api/reload"):
+                self._drain()
+                box.reload_request = True
+                return self._json({"ok": True, "queued": "reload"}, 202)
             if self.path.startswith("/api/carol"):
                 return self._carol()
             if self.path.startswith("/api/take/"):
@@ -246,27 +294,71 @@ def make_handler(web_dir, box, status, take_dir, carol=None):
             box.put(frame)
             return self._json(status())
 
+        def _update_dir(self):
+            return os.path.join(os.path.dirname(take_dir), "updates")
+
+        def _drain(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            if n:
+                self.rfile.read(min(n, 65536))
+
         def _update(self):
             """Stage an update. Nothing is installed here: Isaac shows the files and their checksum, and
-            only the Install button in Isaac puts them in place (after a snapshot of what is running)."""
+            only Install (the button, or /api/install with the update's sha) puts them in place, after a
+            snapshot of what is running.
+
+            Refused, so no one's work is silently undone:
+              - without an X-Update-Base header (which copy of each file the update was built on);
+              - if any of its files has changed in the running folder since (409 "stale");
+              - if another update is already waiting (409 "busy"), unless ?replace=<that update's sha>."""
+            from urllib.parse import parse_qs, urlparse
             n = int(self.headers.get("Content-Length") or 0)
             if n <= 0 or n > 30_000_000:
                 return self._json({"error": "size"}, 413)
             data = self.rfile.read(n)
             try:
+                base = json.loads(self.headers.get(BASE_HEADER) or "null")
+            except ValueError:
+                base = None
+            if not isinstance(base, dict) or not all(isinstance(v, (str, type(None))) for v in base.values()):
+                return self._json({"error": f"no {BASE_HEADER}: {SHIP_HINT}"}, 400)
+            try:
                 files = check_update(data)
             except ValueError as e:
                 return self._json({"error": str(e)}, 400)
-            import hashlib
-            d = os.path.join(os.path.dirname(take_dir), "updates")
+            stale = stale_files(os.path.dirname(os.path.abspath(web_dir)), files, base)
+            if stale:
+                return self._json({"error": "stale", "stale": stale,
+                                   "hint": "someone installed newer work: rebase on main, then " + SHIP_HINT}, 409)
+            d = self._update_dir()
+            waiting = read_pending(d)
+            replace = (parse_qs(urlparse(self.path).query).get("replace") or [""])[0]
+            if waiting and replace != waiting.get("sha"):
+                return self._json({"error": "busy", "pending": waiting,
+                                   "hint": "another update is waiting: install or discard it first"}, 409)
             os.makedirs(d, exist_ok=True)
             with open(os.path.join(d, "pending.tar.xz"), "wb") as f:
                 f.write(data)
-            meta = {"sha": hashlib.sha256(data).hexdigest()[:12], "files": files, "bytes": n, "time": time.time()}
+            meta = {"sha": hashlib.sha256(data).hexdigest()[:12], "files": files, "bytes": n, "time": time.time(),
+                    "base": {k: base.get(k) for k in files}, "from": self.headers.get("X-Update-From", "")[:200]}
             with open(os.path.join(d, "pending.json"), "w") as f:
                 json.dump(meta, f)
             box.update_stamp = time.monotonic()
             return self._json({"ok": True, **meta})
+
+        def _install(self):
+            """Ask Isaac to install the staged update: ?sha= must name it. Isaac installs on its next frame
+            (snapshot first, checked against the running files again) and reloads; watch /api/status."""
+            from urllib.parse import parse_qs, urlparse
+            self._drain()
+            sha = (parse_qs(urlparse(self.path).query).get("sha") or [""])[0]
+            waiting = read_pending(self._update_dir())
+            if not waiting:
+                return self._json({"error": "no update waiting"}, 409)
+            if sha != waiting.get("sha"):
+                return self._json({"error": "sha does not match the waiting update", "pending": waiting}, 409)
+            box.install_request = sha
+            return self._json({"ok": True, "queued": sha}, 202)
 
         def _carol(self):
             """Build the Microduck Carol (take v3) into the take folder and make it the current take,

@@ -302,6 +302,7 @@ class MicroduckChoirExtension(omni.ext.IExt):
     def _status_json(self):
         return {"ready": bool(self._usd), "ducks": len(self._choir.ducks) if self._choir else 0,
                 "update": getattr(self, "_pending_sha", None),
+                "install": getattr(self, "_install_msg", ""),
                 "take": self._take.describe() if getattr(self, "_take", None) else None,
                 "rendering": bool(getattr(self, "_rendering", False)),
                 "render": getattr(self, "_render_msg", ""),
@@ -484,13 +485,8 @@ class MicroduckChoirExtension(omni.ext.IExt):
         return os.path.join(CACHE, "updates")
 
     def pending_update(self):
-        import json
-        try:
-            with open(os.path.join(self._update_dir(), "pending.json")) as f:
-                meta = json.load(f)
-            return meta if os.path.isfile(os.path.join(self._update_dir(), "pending.tar.xz")) else None
-        except Exception:  # noqa: BLE001
-            return None
+        from .server import read_pending
+        return read_pending(self._update_dir())
 
     def discard_update(self):
         self._pending_sha = None
@@ -506,7 +502,7 @@ class MicroduckChoirExtension(omni.ext.IExt):
         import glob
         import shutil
         import tarfile
-        from .server import check_update
+        from .server import SHIP_HINT, check_update, stale_files
         meta = self.pending_update()
         if not meta:
             return "No update waiting."
@@ -515,6 +511,12 @@ class MicroduckChoirExtension(omni.ext.IExt):
             data = f.read()
         files = check_update(data)                       # check again: the file could have changed since
         root = os.path.dirname(self._web)
+        if not isinstance(meta.get("base"), dict):
+            raise ValueError(f"this update does not say what it was built on: {SHIP_HINT}")
+        stale = stale_files(root, files, meta["base"])  # and again: someone may have installed since it was staged
+        if stale:
+            raise ValueError("stale, it would undo newer work in " + ", ".join(x["file"] for x in stale)
+                             + ": discard it, rebase on main and ship again")
         snaps = os.path.join(os.path.dirname(CACHE), "snapshots")
         os.makedirs(snaps, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -550,6 +552,7 @@ class MicroduckChoirExtension(omni.ext.IExt):
             pass
         self._pending_sha = None
         self._log(f"Update {meta['sha']} installed ({len(files)} files); snapshot {os.path.basename(snap)}")
+        self._install_msg = f"{meta['sha']} installed"
         if any(f.endswith((".py", ".toml")) for f in files):
             import asyncio
             asyncio.ensure_future(self._reload_self())
@@ -567,11 +570,38 @@ class MicroduckChoirExtension(omni.ext.IExt):
         await app.next_update_async()
         mgr.set_extension_enabled_immediate(name, True)
 
+    def _api_requests(self, scene):
+        """/api/install and /api/reload, on the main thread (the server only queues them)."""
+        box = self._server.box
+        if box.install_request:
+            sha, box.install_request = box.install_request, None
+            meta = self.pending_update()
+            if not meta or meta.get("sha") != sha:
+                msg = f"Install {sha}: that update is no longer waiting, nothing changed"
+            else:
+                try:
+                    msg = self.install_update()
+                except Exception as e:  # noqa: BLE001
+                    msg = f"Install failed, nothing changed: {e}"
+            if not msg.startswith("Installed"):
+                self._install_msg = f"{sha}: {msg}"
+            self._log(msg)
+            if scene is not None:
+                scene.take_status(msg)
+                scene.show_update(self.pending_update())
+        if box.reload_request:
+            box.reload_request = False
+            self._log("Reloading the extension (asked by /api/reload)")
+            import asyncio
+            asyncio.ensure_future(self._reload_self())
+
     # ---- every frame ----
     def _on_update(self, _e):
         scene = getattr(self, "_scene", None)
         if scene is not None:
             scene.place()
+        if self._server:
+            self._api_requests(scene)
         if not self._usd or not self._server:
             return
         stage = omni.usd.get_context().get_stage()
