@@ -49,6 +49,7 @@ class MicroduckChoirExtension(omni.ext.IExt):
         self._scene.show_take(self._take)
         self._sections_frame.rebuild()
         self._add_menu()
+        self._enable_mcp()
         self._sub = app.get_update_event_stream().create_subscription_to_pop(self._on_update, name="microduck choir")
         self._start_server(DEFAULT_PORT)
 
@@ -76,6 +77,26 @@ class MicroduckChoirExtension(omni.ext.IExt):
         if self._server:
             self._server.stop()
         self._server, self._window = None, None
+
+    # ---- Isaac's MCP extension: lets Claude look at and script the scene (port 8766) ----
+    MCP_EXTS = "/isaac-sim/Documents/mcp_exts"
+    MCP_EXT = "isaac.sim.mcp_extension"
+
+    def _enable_mcp(self):
+        """Switch on isaac.sim.mcp_extension if it is installed here and not running yet."""
+        try:
+            if not os.path.isdir(os.path.join(self.MCP_EXTS, self.MCP_EXT)):
+                return
+            mgr = omni.kit.app.get_app().get_extension_manager()
+            if mgr.is_extension_enabled(self.MCP_EXT):
+                return
+            mgr.add_path(self.MCP_EXTS)
+            if mgr.set_extension_enabled_immediate(self.MCP_EXT, True):
+                self._log("Isaac MCP extension on (port 8766)")
+            else:
+                self._log("Isaac MCP extension would not start: see Window > Extensions")
+        except Exception as e:  # noqa: BLE001
+            self._log(f"Isaac MCP extension: {e}")
 
     # ---- Window menu: Window > Microduck > Microduck Choir / Scene ----
     MENU = "Window"
@@ -544,6 +565,8 @@ class MicroduckChoirExtension(omni.ext.IExt):
                 await app.next_update_async()
                 if self._choir is not None and not self._choir.busy and self._choir.pending is None:
                     break
+            if start > 0 and self._choir is not None:
+                self._choir.carol_seek()             # a part of the song: put the ducks where the song has them
             out = await render(self._take, ROOT + "/Camera", RENDERS, look=look, size=size, status=say,
                                start=start, end=end)
             name = os.path.basename(out)
