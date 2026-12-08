@@ -1,0 +1,135 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-04T18:44:55Z"
+ },
+ "title": "Microduck Theme Song Storyboard",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1904,
+   "h": 2200,
+   "title": "The Microduck Carol storyboard"
+  },
+  "Choreography.dc.html": {
+   "x": 0,
+   "y": 2320,
+   "w": 1904,
+   "h": 2560,
+   "title": "Choreography"
+  },
+  "Frame.dc.html": {
+   "x": 0,
+   "y": 5000,
+   "w": 420,
+   "h": 236,
+   "title": "Shot sketch (used by every panel)"
+  },
+  "Polish.dc.html": {
+   "x": 2504,
+   "y": 0,
+   "w": 1280,
+   "h": 1400,
+   "title": "Polish plan"
+  },
+  "Costumes.dc.html": {
+   "x": 2504,
+   "y": 1520,
+   "w": 1280,
+   "h": 1960,
+   "title": "Costumes"
+  },
+  "Calendar.dc.html": {
+   "x": 3864,
+   "y": 0,
+   "w": 1600,
+   "h": 1240,
+   "title": "Production calendar"
+  },
+  "FloorPlan.dc.html": {
+   "x": 3864,
+   "y": 1360,
+   "w": 1640,
+   "h": 1000,
+   "title": "Set and camera floor plan"
+  },
+  "Outfits.dc.html": {
+   "x": 0,
+   "y": 5356,
+   "w": 1904,
+   "h": 3900,
+   "title": "Outfit options"
+  },
+  "CostumeCAD.dc.html": {
+   "x": 2504,
+   "y": 3600,
+   "w": 1640,
+   "h": 3760,
+   "title": "Costume CAD plan"
+  },
+  "RealRobot.dc.html": {
+   "x": 5584,
+   "y": 0,
+   "w": 1600,
+   "h": 1640,
+   "title": "Real robot check"
+  },
+  "BuildPlan.dc.html": {
+   "x": 5584,
+   "y": 1760,
+   "w": 1904,
+   "h": 1960,
+   "title": "Build plan"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Choreography.dc.html",
+  "Frame.dc.html",
+  "Polish.dc.html",
+  "Costumes.dc.html",
+  "Calendar.dc.html",
+  "FloorPlan.dc.html",
+  "RealRobot.dc.html",
+  "CostumeCAD.dc.html",
+  "Outfits.dc.html",
+  "BuildPlan.dc.html"
+ ],
+ "notes": {
+  "howto": {
+   "x": 1984,
+   "y": 0,
+   "w": 440,
+   "fill": "green",
+   "text": "How we make it\n\n1. Song: Suno stems, 2:29 at 92.3 bpm (done).\n2. Animatic: the timing check, ducks dancing to the real song (done).\n3. Cue track: every move as the robot's own command, by bar and beat.\n4. Isaac: walk-on, dance, Bolt's fall, shots, set and costumes. Render path traced.\n\nThe build plan board has who builds what."
+  },
+  "gap": {
+   "x": 1984,
+   "y": 640,
+   "w": 440,
+   "fill": "orange",
+   "text": "Shot timeline\n\nToday one take uses one camera, one time of day and one weather. This board needs cuts per section.\n\nPlan: a shot list keyed by bar inside cues.json, played on the same clock as the moves (agent C on the build plan). One render pass, no joins."
+  },
+  "sing": {
+   "x": 1984,
+   "y": 1280,
+   "w": 440,
+   "fill": "red",
+   "text": "Not built yet\n\n- The cue track player: walking, dance moves and the fall in the sim.\n- Shots, sky and snow keyed by bar.\n- The windowsill set and the costumes in Isaac.\n- Take v3: the song mix plus cues, no duck voice.\n\nThe ducks no longer sing, so the Voice page changes are dropped."
+  },
+  "robot": {
+   "x": 1984,
+   "y": 1920,
+   "w": 440,
+   "fill": "blue",
+   "text": "Real robot only\n\nMotion is beak, head, body and walking, as on the real Microduck. Feet come from Pollen's walking network, never keyframes. No singing: the beak moves only for quacks. Bolt's fall is Pollen's own limp and stand-up."
+  }
+ },
+ "designSystems": []
+}

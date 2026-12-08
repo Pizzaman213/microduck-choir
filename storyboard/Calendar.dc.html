@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Production calendar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1600px; height: 1240px; padding: 56px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box; background: #F3F5F8; font-family: Inter, system-ui, sans-serif; color: #161B26">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px">
+<header style="display: flex; flex-direction: column; gap: 8px; max-width: 900px">
+<p style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #B3261E">The Microduck Carol</p>
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 48px; font-weight: 700; line-height: 1.05">Production calendar</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.45; color: #3B4456">Post on Saturday 19 December, a week before Christmas, so it has time to spread. Builds first, then the scene, then two nights of rendering.</p>
+</header>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end"><span style="padding: 4px 10px; border-radius: 999px; background: #DCE7F7; color: #1D3F72; font-size: 13px; font-weight: 600">Build</span><span style="padding: 4px 10px; border-radius: 999px; background: #D5EBDD; color: #14532D; font-size: 13px; font-weight: 600">Song and scene</span><span style="padding: 4px 10px; border-radius: 999px; background: #F6D9D6; color: #7A1A14; font-size: 13px; font-weight: 600">Render</span><span style="padding: 4px 10px; border-radius: 999px; background: #FCEBC2; color: #6B4A00; font-size: 13px; font-weight: 600">Release</span></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #E9ECF1; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #8A93A3">Mon 30 Nov</span>
+
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #E9ECF1; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #8A93A3">Tue 1 Dec</span>
+
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #E9ECF1; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #8A93A3">Wed 2 Dec</span>
+
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #E9ECF1; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #8A93A3">Thu 3 Dec</span>
+
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 2px solid #161B26; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Fri 4 Dec <span style="font-size: 12px; font-weight: 700; color: #B3261E">TODAY</span></span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #D5EBDD; color: #14532D; font-size: 13px; line-height: 1.35">Suno song and stems. Pick the take.</span><span style="display: block; padding: 6px 8px; border-radius: 8px; background: #DCE7F7; color: #1D3F72; font-size: 13px; line-height: 1.35">Animatic and boards on the real take</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Sat 5 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #DCE7F7; color: #1D3F72; font-size: 13px; line-height: 1.35">Cue contract and beat grid. Launch build agents A to E.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Sun 6 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #DCE7F7; color: #1D3F72; font-size: 13px; line-height: 1.35">Agents: cue compiler, cue player and fall, camera and sky</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Mon 7 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #DCE7F7; color: #1D3F72; font-size: 13px; line-height: 1.35">Agents: scene and costumes, take v3</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Tue 8 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #DCE7F7; color: #1D3F72; font-size: 13px; line-height: 1.35">Integrate, install in Isaac, first full preview</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Wed 9 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #DCE7F7; color: #1D3F72; font-size: 13px; line-height: 1.35">Fix pass on the fall and the Freestyle</span><span style="display: block; padding: 6px 8px; border-radius: 8px; background: #DCE7F7; color: #1D3F72; font-size: 13px; line-height: 1.35">Export the take as robot command tracks</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Thu 10 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #F6D9D6; color: #7A1A14; font-size: 13px; line-height: 1.35">Preview render of the whole song</span><span style="display: block; padding: 6px 8px; border-radius: 8px; background: #F6D9D6; color: #7A1A14; font-size: 13px; line-height: 1.35">Time a 10 s path-traced test</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Fri 11 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #DCE7F7; color: #1D3F72; font-size: 13px; line-height: 1.35">Sound pass: servo whir, wind, quacks, bell</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Sat 12 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #D5EBDD; color: #14532D; font-size: 13px; line-height: 1.35">Real robot test: walk-on and Bolt's fall on foam</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Sun 13 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #D5EBDD; color: #14532D; font-size: 13px; line-height: 1.35">Real robot test: costumes, the Shake, heat, sync</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Mon 14 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #DCE7F7; color: #1D3F72; font-size: 13px; line-height: 1.35">Finish pass: grain, bloom, grade, captions, cards</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Tue 15 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #F6D9D6; color: #7A1A14; font-size: 13px; line-height: 1.35">Full preview render. Fix list.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Wed 16 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #F6D9D6; color: #7A1A14; font-size: 13px; line-height: 1.35">Final render, night 1</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Thu 17 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #F6D9D6; color: #7A1A14; font-size: 13px; line-height: 1.35">Final render, night 2</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Fri 18 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #FCEBC2; color: #6B4A00; font-size: 13px; line-height: 1.35">Thumbnail, title, 9:16 short. Upload and schedule.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 2px solid #B3261E; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Sat 19 Dec <span style="font-size: 12px; font-weight: 700; color: #B3261E">POST</span></span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #FCEBC2; color: #6B4A00; font-size: 13px; line-height: 1.35">Post the video and the short</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Sun 20 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #FCEBC2; color: #6B4A00; font-size: 13px; line-height: 1.35">Buffer</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Mon 21 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #FCEBC2; color: #6B4A00; font-size: 13px; line-height: 1.35">Buffer</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Tue 22 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #FCEBC2; color: #6B4A00; font-size: 13px; line-height: 1.35">Buffer, a second short</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Wed 23 Dec</span>
+
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Thu 24 Dec</span>
+
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 2px solid #B3261E; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Fri 25 Dec</span>
+<span style="display: block; padding: 6px 8px; border-radius: 8px; background: #FCEBC2; color: #6B4A00; font-size: 13px; line-height: 1.35">Christmas</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Sat 26 Dec</span>
+
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 170px; padding: 10px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 10px">
+<span style="font-size: 13px; font-weight: 700; color: #161B26">Sun 27 Dec</span>
+
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<article style="padding: 16px 18px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 12px"><h2 style="margin: 0 0 6px; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 18px; font-weight: 600">Biggest risk: render time</h2><p style="margin: 0; font-size: 14px; line-height: 1.45; color: #3B4456">2:47 at 30 fps is about 5,000 frames. Time a 10 s path-traced test on 10 Dec and multiply. If it is over 30 hours, render the wide shots with the Real-time look.</p></article>
+<article style="padding: 16px 18px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 12px"><h2 style="margin: 0 0 6px; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 18px; font-weight: 600">What can slip</h2><p style="margin: 0; font-size: 14px; line-height: 1.45; color: #3B4456">Sticky snow, the 9:16 short and captions can move after the post date. The song, the shot list and the choreography cannot.</p></article>
+<article style="padding: 16px 18px; background: #FFFFFF; border: 1px solid #D9DEE6; border-radius: 12px"><h2 style="margin: 0 0 6px; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 18px; font-weight: 600">Buffer</h2><p style="margin: 0; font-size: 14px; line-height: 1.45; color: #3B4456">20 to 22 Dec is spare. If the final render fails, re-render then and still post before Christmas.</p></article>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
