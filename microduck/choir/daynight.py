@@ -40,7 +40,7 @@ LOOKS = {
         "fill": {"intensity": 520.0, "color": (0.78, 0.87, 1.0), "angle": 10.0},
         "glow": {"intensity": 450.0, "color": (1.0, 0.74, 0.45)},
         "level": 0.35,
-        "others": 1.0,
+        "others": 0.0,     # Isaac's own default sun (3000, plus its +1.5 exposure: ~8500) blew the set out
     },
     "dusk": {
         "sky": {"tex": (SNOW_SKY,), "intensity": 300.0, "color": (0.70, 0.77, 1.0)},
@@ -48,7 +48,7 @@ LOOKS = {
         "fill": {"intensity": 420.0, "color": (0.62, 0.72, 1.0), "angle": 10.0},
         "glow": {"intensity": 1900.0, "color": (1.0, 0.70, 0.40)},
         "level": 0.7,
-        "others": 0.4,
+        "others": 0.0,     # at 0.4 it was still ~3400 straight down on white snow: the live view's flashbang
     },
     "night": {
         # tuned on the stream: 520 / 950 / 480 still read as daylight on the snow
