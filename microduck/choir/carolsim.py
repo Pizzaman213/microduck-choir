@@ -20,7 +20,9 @@ from .choir import CACHE, RENDERS
 SIM_DIR = os.path.join(os.path.dirname(os.path.dirname(CACHE)), "carol-isaac")   # Documents/carol-isaac
 PACKS = os.path.join(SIM_DIR, "packs")                                           # <id>-<pose>.wav, titles.json
 MARK = "microduckCarolSim"
-POSES = {"sit": "all sitting", "stand": "all standing"}
+POSES = {"sit": "sitting", "stand": "standing"}
+OUTFIT_MARK = "microduckCarolOutfit"                 # which clothes the stage's ducks wear (default plain)
+OUTFITS = {"plain": "Plain"}                          # the renders page's tabs, in order
 CAMERA = "/World/Cam"
 FONT = "/isaac-sim/kit/resources/fonts/OpenSans-SemiBold.ttf"
 
@@ -41,6 +43,18 @@ def stage_pose(stage):
         return (stage.GetRootLayer().customLayerData or {}).get(MARK)
     except Exception:  # noqa: BLE001
         return None
+
+
+def stage_outfit(stage):
+    try:
+        return (stage.GetRootLayer().customLayerData or {}).get(OUTFIT_MARK) or "plain"
+    except Exception:  # noqa: BLE001
+        return "plain"
+
+
+def render_name(outfit, pose, i, sid):
+    """carol-sim-<outfit>-<pose>-<NN>-<id>.mp4: what the renders page sorts into tabs and songs."""
+    return f"carol-sim-{outfit}-{pose}-{i:02d}-{sid}.mp4"
 
 
 def segments(pose):
@@ -191,7 +205,7 @@ async def capture(first, frames, fps, frames_dir, stem, status):
     return out
 
 
-async def render(pose, which=None, status=lambda m: None, log=lambda m: None):
+async def render(pose, which=None, status=lambda m: None, log=lambda m: None, outfit="plain"):
     """Render carols of the open stage (which: a carol id, or None for all) into RENDERS as
     carol-sim-<pose>-NN-<id>.mp4. Returns the paths."""
     sg = segments(pose)
@@ -207,7 +221,7 @@ async def render(pose, which=None, status=lambda m: None, log=lambda m: None):
         wav = os.path.join(PACKS, f"{sid}-{pose}.wav")
         if not os.path.isfile(wav):
             raise RuntimeError(f"No sound for {sid}: {wav}")
-        stem = f"carol-sim-{pose}-{i:02d}-{sid}"
+        stem = render_name(outfit, pose, i, sid)[:-4]
         frames_dir = os.path.join(RENDERS, "frames", stem)
         shutil.rmtree(frames_dir, ignore_errors=True)
         title = names.get(sid, sid)
@@ -227,3 +241,93 @@ async def render(pose, which=None, status=lambda m: None, log=lambda m: None):
         log(f"Pollen sim render saved: {out}")
         done.append(out)
     return done
+
+
+# ---------------- the renders page: a tab per outfit, the carols in songbook order ----------------
+import re as _re
+
+_NAME = _re.compile(r"^carol-sim-([a-z0-9]+)-(sit|stand)-(\d\d)-(.+)\.mp4$")
+
+
+def gallery(renders_dir):
+    """{outfit: {(nn, id): {pose: file}}} for the carol renders, and [other files] newest first."""
+    tabs, other = {}, []
+    files = sorted((f for f in os.listdir(renders_dir) if f.lower().endswith(".mp4")),
+                   key=lambda f: os.path.getmtime(os.path.join(renders_dir, f)), reverse=True) \
+        if os.path.isdir(renders_dir) else []
+    for f in files:
+        m = _NAME.match(f)
+        if m:
+            outfit, pose, nn, sid = m.groups()
+            tabs.setdefault(outfit, {}).setdefault((int(nn), sid), {})[pose] = f
+        else:
+            other.append(f)
+    return tabs, other
+
+
+def gallery_html(renders_dir):
+    from html import escape
+    tabs, other = gallery(renders_dir)
+    names = titles()
+    order = [o for o in OUTFITS if o in tabs] + sorted(o for o in tabs if o not in OUTFITS)
+    if not order:
+        order = ["plain"]
+    mb = lambda f: os.path.getsize(os.path.join(renders_dir, f)) / 1e6
+
+    def clip(f, pose):
+        if not f:
+            return f'<div class="clip none"><b>{POSES[pose].capitalize()}</b><span>Not rendered yet</span></div>'
+        u = "/renders/" + escape(f)
+        return (f'<div class="clip"><b>{POSES[pose].capitalize()}</b><video src="{u}" controls preload="metadata"></video>'
+                f'<a href="{u}" download>Download</a> <small>{mb(f):.1f} MB</small></div>')
+
+    panels, buttons = [], []
+    for o in order:
+        songs = tabs.get(o, {})
+        try:
+            seq = json.load(open(os.path.join(PACKS, "order.json")))
+        except OSError:
+            seq = []
+        by_id = {sid: (nn, sid) for nn, sid in songs}
+        for n, sid in enumerate(seq, 1):                    # every carol gets a card, rendered or not
+            if sid not in by_id:
+                by_id[sid] = (n, sid); songs[(n, sid)] = {}
+        keys = sorted(by_id.values(), key=lambda k: (seq.index(k[1]) if k[1] in seq else 99, k[0]))
+        done = sum(1 for k in keys for p in ("sit", "stand") if songs[k].get(p))
+        cards = "".join(f'<section class="song"><h2>{escape(names.get(sid, sid))}</h2><div class="pair">'
+                        f'{clip(songs[(nn, sid)].get("sit"), "sit")}{clip(songs[(nn, sid)].get("stand"), "stand")}</div></section>'
+                        for nn, sid in keys) or \
+            '<p class="empty">No carols rendered in this outfit yet. In Isaac: Microduck Choir panel, section 6, Open, then Render.</p>'
+        label = OUTFITS.get(o, o.replace("-", " ").capitalize())
+        buttons.append(f'<button role="tab" data-t="{escape(o)}">{escape(label)} <small>{done}/{2 * len(keys)}</small></button>')
+        panels.append(f'<div class="panel" role="tabpanel" data-t="{escape(o)}">{cards}</div>')
+    if other:
+        rows = "".join(f'<li><a href="/renders/{escape(f)}" download>{escape(f)}</a> <small>{mb(f):.1f} MB</small><br>'
+                       f'<video src="/renders/{escape(f)}" controls preload="metadata"></video></li>' for f in other)
+        buttons.append(f'<button role="tab" data-t="other">Other renders <small>{len(other)}</small></button>')
+        panels.append(f'<div class="panel" role="tabpanel" data-t="other"><ul class="other">{rows}</ul></div>')
+    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Microduck carols</title>
+<style>
+:root{{--bg:#0f2226;--card:#16343a;--line:#24525b;--ink:#eef5f6;--mut:#9fbcc1;--duck:#ffd84d}}
+*{{box-sizing:border-box}}body{{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:20px 16px 40px}}
+.wrap{{max-width:1200px;margin:0 auto}}h1{{margin:0 0 4px;color:var(--duck)}}p.sub{{margin:0 0 16px;color:var(--mut)}}
+a{{color:#9cd}}[role=tablist]{{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}}
+[role=tab]{{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 16px;cursor:pointer}}
+[role=tab][aria-selected=true]{{border-color:var(--duck);color:var(--duck)}}[role=tab] small{{color:var(--mut);margin-left:4px}}
+.panel{{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:16px}}.panel[hidden]{{display:none}}
+.song{{background:var(--card);border-radius:16px;padding:14px}}.song h2{{margin:0 0 10px;font-size:18px}}
+.pair{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}.clip{{display:flex;flex-direction:column;gap:4px}}
+.clip b{{font-size:13px;color:var(--mut);font-weight:600}}.clip video{{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px}}
+.clip.none span{{aspect-ratio:16/9;display:grid;place-items:center;border:2px dashed var(--line);border-radius:8px;color:var(--mut)}}
+small{{color:var(--mut)}}.empty{{color:var(--mut)}}.other{{list-style:none;padding:0;display:grid;gap:14px}}.other video{{width:min(100%,640px)}}
+</style>
+<body><div class="wrap"><h1>Microduck carols</h1>
+<p class="sub">One Microduck singing each carol, sitting and standing: recorded in Pollen's simulator (robotd, official policies) and rendered in Isaac Sim.</p>
+<div role="tablist">{"".join(buttons)}</div>{"".join(panels)}</div>
+<script>
+const tabs=[...document.querySelectorAll('[role=tab]')],panels=[...document.querySelectorAll('[role=tabpanel]')];
+function show(t){{if(!tabs.some(b=>b.dataset.t===t))t=tabs[0].dataset.t;
+  tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));panels.forEach(p=>p.hidden=p.dataset.t!==t);history.replaceState(null,'','#'+t)}}
+tabs.forEach(b=>b.addEventListener('click',()=>show(b.dataset.t)));show(location.hash.slice(1));
+</script></body></html>"""

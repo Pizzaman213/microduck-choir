@@ -672,7 +672,8 @@ class MicroduckChoirExtension(omni.ext.IExt):
         async def go():
             t0 = time.monotonic()
             try:
-                outs = await carolsim.render(pose, which, status=self._sim_say, log=self._log)
+                outfit = carolsim.stage_outfit(omni.usd.get_context().get_stage())
+                outs = await carolsim.render(pose, which, status=self._sim_say, log=self._log, outfit=outfit)
                 el = int(time.monotonic() - t0)
                 port = self._server.port if self._server else DEFAULT_PORT
                 self._sim_say(f"Done in {el // 60}:{el % 60:02d}: {len(outs)} video{'s' if len(outs) != 1 else ''}"

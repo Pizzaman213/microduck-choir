@@ -188,19 +188,9 @@ def make_handler(web_dir, box, status, take_dir, carol=None):
             return sorted(out, key=lambda r: r["time"], reverse=True)
 
         def _renders_index(self):
-            from html import escape
             from .choir import RENDERS
-            files = []
-            if os.path.isdir(RENDERS):
-                files = sorted((f for f in os.listdir(RENDERS) if f.lower().endswith(".mp4")),
-                               key=lambda f: os.path.getmtime(os.path.join(RENDERS, f)), reverse=True)
-            rows = "".join(f'<li><a href="/renders/{escape(f)}" download>{escape(f)}</a> '
-                           f'<small>{os.path.getsize(os.path.join(RENDERS, f)) / 1e6:.1f} MB</small><br>'
-                           f'<video src="/renders/{escape(f)}" controls preload="metadata" width="640"></video></li>'
-                           for f in files) or "<li>No renders yet. Scene panel in Isaac, Take, Render video.</li>"
-            body = (f'<!doctype html><meta charset="utf-8"><title>Microduck renders</title>'
-                    f'<body style="font:15px system-ui;background:#0f2226;color:#eef;padding:24px"><style>a{{color:#9cd}}</style>'
-                    f'<h1>Microduck renders</h1><ul style="line-height:1.6">{rows}</ul>').encode()
+            from . import carolsim
+            body = carolsim.gallery_html(RENDERS).encode()      # a tab per outfit, the carols in songbook order
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
