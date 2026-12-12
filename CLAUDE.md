@@ -1,5 +1,9 @@
 # Microduck Choir
 
+**Branches:** this is `isaac-studio`, the Isaac Sim extension, and the running folder holds it. `main` is a
+separate, carols-only project for real Microducks (packs, install script, simulator test, generator); never
+merge between the two.
+
 An Isaac Sim (Omniverse Kit) extension built around Pollen Robotics' official Microduck model
 (imported from `microduck_rl`'s `robot_walk.xml`). It has two parts:
 
@@ -50,35 +54,35 @@ Several sessions work on this at once. Isaac runs the files in this folder, and 
 whole files, so a change shipped from an old copy silently undoes everyone else's newer work. These
 rules prevent that. Follow them exactly.
 
-**Never edit the running folder** (this folder, branch `main`). It always holds exactly what Isaac runs.
+**Never edit the running folder** (this folder, branch `isaac-studio`). It always holds exactly what Isaac runs.
 
-1. **Start from the latest main, in your own git worktree:**
-   `git worktree add .claude/worktrees/<name> -b <name> main`
+1. **Start from the latest isaac-studio, in your own git worktree:**
+   `git worktree add .claude/worktrees/<name> -b <name> isaac-studio`
    Work and test only there. Plain folder copies (rsync) are not allowed any more.
 2. **Commit on your branch** when it works.
-3. **Before shipping, rebase:** `git rebase main`. If git reports a conflict, someone else changed the
+3. **Before shipping, rebase:** `git rebase isaac-studio`. If git reports a conflict, someone else changed the
    same lines. Merge both changes by hand, keeping theirs, and test again.
 4. **Ship with the tool, never by hand:** from your worktree, `python3 tools/ship.py stage`.
-   - It refuses if your branch is not committed or does not contain the latest main.
+   - It refuses if your branch is not committed or does not contain the latest isaac-studio.
    - The update carries the hash of each file it was built on. Isaac's server refuses it (409 `stale`)
      if anyone installed a newer copy since, and refuses it (409 `busy`) if another update is already
      waiting. Never work around these. Rebase and ship again, or wait for the waiting update to be
      installed. Use `--replace <sha>` only to replace your own waiting update.
 5. **Installing:** the user presses **Install** in the Scene panel. Use `tools/ship.py stage --install`
    (which calls `/api/install?sha=...`) only when the user has asked you to install.
-6. **After an install, record it:** `python3 tools/ship.py sync`. This moves `main` to the installed
+6. **After an install, record it:** `python3 tools/ship.py sync`. This moves `isaac-studio` to the installed
    branch. `stage` also does this first, so it is never forgotten for long.
 7. **Combine work before testing.** When the user wants several changes tested together, merge the
    branches into one branch (rebase, then merge or cherry-pick) and ship that single branch.
 
 Other tools:
-- `tools/ship.py status` shows what main is, what is staged, the last install, and every worktree.
+- `tools/ship.py status` shows what isaac-studio is, what is staged, the last install, and every worktree.
 - `tools/ship.py adopt -m "..."` commits changes in the running folder that no branch explains (for
   example a hand install). Look at `git diff` in the running folder first.
 - `POST http://localhost:8765/api/reload` reloads the extension without the Extensions window (for
   example after a manual fix, or when Isaac's script connection is down).
 - Files Isaac does not run (`CLAUDE.md`, `tools/`, `storyboard/`, `todo.md`) still go on a branch. If a
-  branch changes only those, `stage` merges it into main directly.
+  branch changes only those, `stage` merges it into isaac-studio directly.
 - The installer cannot delete files. Plain-copy folders in `.claude/worktrees/` from before
   2026-12-08 are out of date: do not ship from them.
 

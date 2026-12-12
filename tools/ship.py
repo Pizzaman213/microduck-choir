@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Ship a branch to the running extension, without undoing anyone else's work. Standard library only.
 
-The running folder (the main worktree) is branch `main`: it always holds what Isaac runs. Work happens on
+The running folder (the main worktree) is branch `isaac-studio` (BASE): it always holds what Isaac runs. Work happens on
 branches in git worktrees under .claude/worktrees/. See CLAUDE.md for the whole routine.
 
     tools/ship.py stage [--install] [--replace SHA]   from your worktree: stage your branch's changes
-    tools/ship.py sync                                record an install on main (moves main to the branch)
+    tools/ship.py sync                                record an install on isaac-studio (moves it to the branch)
     tools/ship.py adopt -m "message"                  commit changes in the running folder no branch explains
     tools/ship.py status                              what is staged, installed and dirty
 
-stage refuses unless your branch is committed and contains main (rebase first). The update carries the
-sha256 of each file as it is on main; Isaac's server refuses it if the running copy differs (someone
+stage refuses unless your branch is committed and contains isaac-studio (rebase first). The update carries the
+sha256 of each file as it is on isaac-studio; Isaac's server refuses it if the running copy differs (someone
 installed since) or if another update is already waiting.
 """
 import argparse
@@ -34,6 +34,9 @@ def git(*args, cwd=None, binary=False, check=True):
     if check and r.returncode:
         sys.exit(f"git {' '.join(args)} failed:\n{r.stderr.decode().strip()}")
     return r.stdout if binary else r.stdout.decode().strip()
+
+
+BASE = "isaac-studio"   # the branch the running folder holds; `main` is the carols-only repo now
 
 
 def main_dir():
@@ -75,7 +78,7 @@ def http(method, path, data=None, headers=None, timeout=30):
 
 
 def dirty(root):
-    """Paths in the running folder that differ from main (tracked changes and new files)."""
+    """Paths in the running folder that differ from BASE (tracked changes and new files)."""
     out = git("status", "--porcelain", "-z", "--untracked-files=all", cwd=root, binary=True).decode()
     paths, items = [], out.split("\0")
     i = 0
@@ -90,27 +93,27 @@ def dirty(root):
 
 
 def sync(root, quiet=False):
-    """If the running folder holds an installed branch that main does not have yet, move main to it.
-    Returns True when main matches the running folder afterwards."""
+    """If the running folder holds an installed branch that BASE does not have yet, move BASE to it.
+    Returns True when BASE matches the running folder afterwards."""
     changed = dirty(root)
     if not changed:
         return True
     for b in git("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=root).splitlines():
-        if b == "main" or subprocess.run(["git", "merge-base", "--is-ancestor", "main", b], cwd=root).returncode:
+        if b == BASE or subprocess.run(["git", "merge-base", "--is-ancestor", BASE, b], cwd=root).returncode:
             continue
-        files = git("diff", "--name-only", "main", b, cwd=root).splitlines()
+        files = git("diff", "--name-only", BASE, b, cwd=root).splitlines()
         if not files or not set(changed) <= set(files):
             continue
         def same(f):
             fp = os.path.join(root, f)
             return os.path.isfile(fp) and open(fp, "rb").read() == blob(b, f, root)
         if all(same(f) for f in changed):
-            git("update-ref", "refs/heads/main", b, cwd=root)          # main is checked out here: move it ...
+            git("update-ref", f"refs/heads/{BASE}", b, cwd=root)       # the base is checked out here: move it ...
             git("reset", "-q", cwd=root)                               # ... and its index; the files already match
             rest = dirty(root)                                         # the branch's files that were not installed
             if rest:
                 git("checkout", "--", *rest, cwd=root)
-            print(f"main moved to {b} ({git('rev-parse', '--short', 'HEAD', cwd=root)}): it was installed")
+            print(f"{BASE} moved to {b} ({git('rev-parse', '--short', 'HEAD', cwd=root)}): it was installed")
             return not dirty(root)
     if not quiet:
         print("The running folder has changes that no branch explains (installed by hand or the old way?):")
@@ -124,16 +127,16 @@ def cmd_stage(a):
     here = os.getcwd()
     root = main_dir()
     branch = git("rev-parse", "--abbrev-ref", "HEAD")
-    if os.path.realpath(git("rev-parse", "--show-toplevel")) == os.path.realpath(root) or branch in ("main", "HEAD"):
+    if os.path.realpath(git("rev-parse", "--show-toplevel")) == os.path.realpath(root) or branch in (BASE, "HEAD"):
         sys.exit("Run this from your own worktree on its own branch, not the running folder (see CLAUDE.md).")
     if git("status", "--porcelain"):
         sys.exit("Commit your work first: stage ships what is committed on your branch.")
     if not sync(root):
-        sys.exit("Stopped: main does not match what is running.")
-    if subprocess.run(["git", "merge-base", "--is-ancestor", "main", "HEAD"], cwd=here).returncode:
-        sys.exit("Your branch does not contain the latest main. Run: git rebase main  (then check it still works)")
+        sys.exit(f"Stopped: {BASE} does not match what is running.")
+    if subprocess.run(["git", "merge-base", "--is-ancestor", BASE, "HEAD"], cwd=here).returncode:
+        sys.exit(f"Your branch does not contain the latest {BASE}. Run: git rebase {BASE}  (then check it still works)")
     srv = server_module(root)
-    status = git("diff", "--name-status", "main", "HEAD").splitlines()
+    status = git("diff", "--name-status", BASE, "HEAD").splitlines()
     gone = [s.split("\t", 1)[1] for s in status if s.startswith("D")]
     if gone:
         sys.exit(f"The installer cannot delete files: {', '.join(gone)}. Leave them in place (empty them if needed).")
@@ -141,12 +144,12 @@ def cmd_stage(a):
     ship = [f for f in files if runtime(f, srv.UPDATE_ROOTS)]
     other = [f for f in files if f not in ship]
     if not files:
-        sys.exit("Nothing to ship: your branch is the same as main.")
+        sys.exit(f"Nothing to ship: your branch is the same as {BASE}.")
     if not ship:                                  # only notes, tools or the storyboard: nothing for Isaac to load
         git("merge", "--ff-only", branch, cwd=root)
-        print(f"Nothing for Isaac in {', '.join(other)}: merged into main directly.")
+        print(f"Nothing for Isaac in {', '.join(other)}: merged into {BASE} directly.")
         return
-    base = {f: sha(blob("main", f, here)) for f in ship}
+    base = {f: sha(blob(BASE, f, here)) for f in ship}
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:xz") as tf:
         for f in ship:
@@ -163,7 +166,7 @@ def cmd_stage(a):
         sys.exit(f"Not staged ({code}).")
     print(f"Staged {res['sha']}: {', '.join(ship)}")
     if other:
-        print(f"  (also on the branch, not for Isaac: {', '.join(other)}; main gets them when this is installed)")
+        print(f"  (also on the branch, not for Isaac: {', '.join(other)}; {BASE} gets them when this is installed)")
     if not a.install:
         print("Press Install in the Scene panel (or ask the user), then run: tools/ship.py sync")
         return
@@ -184,13 +187,13 @@ def cmd_stage(a):
     else:
         sys.exit("Isaac has not installed it after 2 minutes: is it running? Check the Scene panel.")
     if not sync(root):
-        sys.exit("Installed, but main does not match the running folder: see above.")
+        sys.exit(f"Installed, but {BASE} does not match the running folder: see above.")
 
 
 def cmd_sync(a):
     root = main_dir()
     if sync(root):
-        print("main matches the running folder.")
+        print(f"{BASE} matches the running folder.")
     else:
         sys.exit(1)
 
@@ -198,18 +201,18 @@ def cmd_sync(a):
 def cmd_adopt(a):
     root = main_dir()
     if not dirty(root):
-        print("Nothing to adopt: the running folder matches main.")
+        print(f"Nothing to adopt: the running folder matches {BASE}.")
         return
     git("add", "-A", cwd=root)
     git("commit", "-q", "-m", a.message, cwd=root)
-    print(f"Committed on main: {git('log', '--oneline', '-1', cwd=root)}")
+    print(f"Committed on {BASE}: {git('log', '--oneline', '-1', cwd=root)}")
 
 
 def cmd_status(a):
     root = main_dir()
-    print("main:", git("log", "--oneline", "-1", cwd=root))
+    print(f"{BASE}:", git("log", "--oneline", "-1", cwd=root))
     d = dirty(root)
-    print("running folder:", "matches main" if not d else f"{len(d)} files differ from main: {', '.join(d)}")
+    print("running folder:", f"matches {BASE}" if not d else f"{len(d)} files differ from {BASE}: {', '.join(d)}")
     try:
         code, st = http("GET", "/api/status", timeout=3)
         print("staged update:", st.get("update") or "none", "| last install:", st.get("install") or "-")
@@ -224,7 +227,7 @@ def main():
     s = sub.add_parser("stage", help="stage your branch's changes for Isaac")
     s.add_argument("--install", action="store_true", help="also install it (only when the user asked for that)")
     s.add_argument("--replace", metavar="SHA", help="replace the waiting update with this sha (only if it is yours)")
-    sub.add_parser("sync", help="move main to the branch that was installed")
+    sub.add_parser("sync", help=f"move {BASE} to the branch that was installed")
     ad = sub.add_parser("adopt", help="commit unexplained changes in the running folder")
     ad.add_argument("-m", "--message", required=True)
     sub.add_parser("status")
