@@ -171,6 +171,7 @@ async def capture(first, frames, fps, frames_dir, stem, status):
     o.camera = CAMERA
     o.range_type = CaptureRangeType.SECONDS
     o.start_time, o.end_time, o.fps = first / fps, (first + frames) / fps, fps
+    o.capture_every_Nth_frames = 1          # without it Movie Capture takes a single still, not a sequence
     o.res_width, o.res_height = 1920, 1080
     o.render_preset = CaptureRenderPreset.RAY_TRACE
     o.output_folder, o.file_name, o.file_type = frames_dir, stem, ".png"
