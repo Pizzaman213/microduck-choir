@@ -1,4 +1,4 @@
-.claude/
 __pycache__/
 *.pyc
-*.new
+.claude/
+out/
