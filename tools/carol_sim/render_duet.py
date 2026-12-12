@@ -17,7 +17,7 @@ r = mujoco.Renderer(m, H, W)
 cam = mujoco.MjvCamera(); cam.distance = 0.95; cam.azimuth = 172; cam.elevation = -7
 nq = m.nq // 2
 os.makedirs(out, exist_ok=True)
-look = None
+look = az = None
 for i in range(int(dur * FPS)):
     t = t0 + i / FPS
     j = int(np.clip(np.searchsorted(T, t), 1, len(T) - 1))
@@ -26,7 +26,15 @@ for i in range(int(dur * FPS)):
     for k in (0, nq):                                   # quaternions: the nearer sample, not a blend
         q[k + 3:k + 7] = (Q[j] if a > 0.5 else Q[j - 1])[k + 3:k + 7]
     tgt = np.array([(q[0] + q[nq]) / 2, (q[1] + q[nq + 1]) / 2, 0.11])
-    look = tgt if look is None else look + (tgt - look) * (0.04 * 24 / FPS)   # a steady follow
+    k = 0.04 * 24 / FPS                                 # a steady follow
+    look = tgt if look is None else look + (tgt - look) * k
+    # Side-on to the pair, so duck-a (sitting) stays on the left and duck-b on the right. The sit and
+    # stand-up moves walk duck-a a few cm each carol; with a fixed camera it ends up behind duck-b.
+    # MuJoCo's camera looks along (cos az, sin az), so its right is (sin az, -cos az): set it to a->b.
+    ab = q[nq:nq + 2] - q[0:2]
+    want = np.degrees(np.arctan2(ab[0], -ab[1])) - 7.0
+    az = want if az is None else az + ((want - az + 180) % 360 - 180) * k
+    cam.azimuth = az
     d.qpos[:] = q
     mujoco.mj_forward(m, d)
     cam.lookat[:] = look
