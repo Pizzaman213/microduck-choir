@@ -231,6 +231,20 @@ class MicroduckChoirExtension(omni.ext.IExt):
                 ui.Spacer(height=4)
                 ui.Label("5. Play part of the song")
                 self._sections_frame = ui.Frame(height=0, build_fn=self._build_sections)
+                ui.Spacer(height=4)
+                ui.Label("6. Pollen's simulator: every carol, three ducks")
+                ui.Label("Recorded in Pollen's own simulator (robotd, official policies), shown here in the "
+                         "ducks' own colours. Opening one replaces the music-video stage; Back rebuilds it.",
+                         word_wrap=True, style={"color": 0xFF9A9A9A})
+                with ui.HStack(height=30, spacing=6):
+                    ui.Button("Open: all sitting", clicked_fn=lambda: self.sim_open("sit"))
+                    ui.Button("Open: all standing", clicked_fn=lambda: self.sim_open("stand"))
+                with ui.HStack(height=30, spacing=6):
+                    self._sim_labels, self._sim_ids, self._sim_pick = ["All carols"], [None], None
+                    self._sim_frame = ui.Frame(build_fn=self._build_sim_pick)
+                    ui.Button("Render", width=90, clicked_fn=self._sim_render_clicked)
+                ui.Button("Back to the music video", height=30, clicked_fn=self.sim_back)
+                self._sim_msg = ui.Label("", word_wrap=True)
         self._refresh_status()
 
     # ---- Play section: one section, or a run of them, of the Carol on the timeline ----
@@ -598,6 +612,97 @@ class MicroduckChoirExtension(omni.ext.IExt):
         finally:
             self._rendering = False
 
+    # ---- Pollen's simulator carols (carolsim.py): open a baked stage, render it, go back ----
+    def _sim_say(self, m):
+        self._render_msg = m
+        if getattr(self, "_sim_msg", None) is not None:
+            self._sim_msg.text = m
+
+    def sim_open(self, pose):
+        if self._rendering:
+            return self._sim_say("Rendering; open it when that is done.")
+        import asyncio
+        from . import carolsim
+        stage = omni.usd.get_context().get_stage()
+        if not carolsim.stage_pose(stage):              # remember the music-video stage to come back to
+            self._sim_prev = omni.usd.get_context().get_stage_url() or ""
+        self._sim_say(f"Opening {carolsim.POSES.get(pose, pose)}…")
+        self._band.detach()                             # no policy on a stage without the choir
+
+        async def go():
+            try:
+                self._sim_say(await carolsim.open_stage(pose, self._log))
+                self._sim_fill(pose)
+            except Exception as e:  # noqa: BLE001
+                self._sim_say(f"Could not open it: {e}")
+        asyncio.ensure_future(go())
+
+    def _build_sim_pick(self):
+        self._sim_pick = ui.ComboBox(0, *self._sim_labels)
+
+    def _sim_fill(self, pose):
+        """The Render list: all carols, or one of the open stage's."""
+        from . import carolsim
+        try:
+            names = carolsim.titles()
+            segs = carolsim.segments(pose)["segments"]
+            self._sim_ids = [None] + [s["id"] for s in segs]
+            self._sim_labels = [f"All {len(segs)} carols"] + [names.get(s["id"], s["id"]) for s in segs]
+            self._sim_frame.rebuild()
+        except Exception as e:  # noqa: BLE001
+            self._log(f"Pollen sim: carol list: {e}")
+
+    def _sim_render_clicked(self):
+        if self._sim_pick is None:
+            return self.sim_render(None)
+        i = self._sim_pick.model.get_item_value_model().as_int
+        ids = getattr(self, "_sim_ids", [None])
+        self.sim_render(ids[i] if 0 <= i < len(ids) else None)
+
+    def sim_render(self, which=None):
+        from . import carolsim
+        pose = carolsim.stage_pose(omni.usd.get_context().get_stage())
+        if not pose:
+            return self._sim_say("Open one first: all sitting or all standing.")
+        if self._rendering:
+            return self._sim_say("Already rendering.")
+        import asyncio
+        self._rendering = True
+
+        async def go():
+            t0 = time.monotonic()
+            try:
+                outs = await carolsim.render(pose, which, status=self._sim_say, log=self._log)
+                el = int(time.monotonic() - t0)
+                port = self._server.port if self._server else DEFAULT_PORT
+                self._sim_say(f"Done in {el // 60}:{el % 60:02d}: {len(outs)} video{'s' if len(outs) != 1 else ''}"
+                              f" ({os.path.basename(outs[0])}…). http://{lan_address()}:{port}/renders")
+            except Exception as e:  # noqa: BLE001
+                self._sim_say(f"Render failed: {e}")
+                self._log(f"Pollen sim render failed: {e}")
+            finally:
+                self._rendering = False
+        asyncio.ensure_future(go())
+
+    def sim_back(self):
+        """Back to the music video: reopen its stage file, or a new stage that the choir builds again."""
+        if self._rendering:
+            return self._sim_say("Rendering; go back when that is done.")
+        import asyncio
+        from . import carolsim
+        if not carolsim.stage_pose(omni.usd.get_context().get_stage()):
+            return self._sim_say("The music video is already open.")
+        prev = getattr(self, "_sim_prev", "")
+
+        async def go():
+            ctx = omni.usd.get_context()
+            if prev and not prev.startswith("anon:") and os.path.isfile(prev):
+                await ctx.open_stage_async(prev)
+            else:
+                await ctx.new_stage_async()             # the choir, the set and the sky build themselves again
+            self._sim_say("Back to the music video.")
+        asyncio.ensure_future(go())
+
     # ---- updates: staged by the studio server, installed only from the Install button here ----
     def _update_dir(self):
         return os.path.join(CACHE, "updates")
@@ -720,6 +825,9 @@ class MicroduckChoirExtension(omni.ext.IExt):
             scene.place()
         if self._server:
             self._api_requests(scene)
+        from . import carolsim
+        if carolsim.stage_pose(omni.usd.get_context().get_stage()):
+            return                                     # a Pollen-sim stage: no choir, no set, no sky here
         if not self._usd or not self._server:
             return
         stage = omni.usd.get_context().get_stage()

@@ -127,7 +127,9 @@ for c in carols:
 
 stage.SetTimeCodesPerSecond(fps); stage.SetFramesPerSecond(fps)
 stage.SetStartTimeCode(0); stage.SetEndTimeCode(frame - 1)
-stage.GetRootLayer().customLayerData = {"cameraSettings": {"boundCamera": "/World/Cam"}}
+# microduckCarolSim: the extension's mark (carolsim.MARK) that this stage is to be left alone, and its pose
+stage.GetRootLayer().customLayerData = {"cameraSettings": {"boundCamera": "/World/Cam"},
+                                        "microduckCarolSim": carols[0].get("pose") or "duet"}
 stage.GetRootLayer().Save()
 json.dump({"fps": fps, "segments": segs}, open(OUT.rsplit(".", 1)[0] + ".segments.json", "w"), indent=1)
 print(f"{OUT}: {frame} frames at {fps} fps ({frame / fps / 60:.1f} min), camera /World/Cam")
