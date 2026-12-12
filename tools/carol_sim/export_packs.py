@@ -16,7 +16,9 @@ OUT = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else "packs"); OUT.mkdir(par
 
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
-    pg = b.new_page(accept_downloads=True)
+    pg = b.new_page(accept_downloads=True, viewport={"width": 1400, "height": 1000})
+    # no Isaac link: its panel covers the songbook's buttons, and a headless take must not drive Isaac's ducks
+    pg.route("**/isaac-link.js", lambda r: r.abort())
     pg.goto(URL); pg.wait_for_timeout(2000)
     assert pg.is_visible("#dp-solo"), "no 'On your Microduck' card: is web/duck-pack.js installed?"
     pg.get_by_role("button", name="Solo", exact=True).click()          # one voice: the duck's own
@@ -24,6 +26,8 @@ with sync_playwright() as p:
     (OUT / "order.json").write_text(__import__("json").dumps([s for s, _ in songs]))
     (OUT / "titles.json").write_text(__import__("json").dumps(dict(songs)))
     for sid, title in songs:
+        if all((OUT / f"{sid}-{p}.{e}").exists() for p in ("sit", "stand") for e in ("json", "wav")):
+            print(sid, "already exported"); continue
         pg.locator("button.song", has_text=title).first.click(); pg.wait_for_timeout(400)
         if "Stop" in pg.inner_text("#sing"): pg.click("#sing"); pg.wait_for_timeout(300)
         pg.click("#sing")                                               # synthesizes it
