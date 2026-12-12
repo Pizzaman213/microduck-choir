@@ -6,7 +6,7 @@
 #   tools/carol_sim/run_all.sh PACK_DIR OUT_DIR
 #
 # Needs: MDK = a checkout of pollen-robotics/microduck (Rust, cargo), RL = pollen-robotics/microduck_rl
-# (python with mujoco, numpy, opencv, onnxruntime), ffmpeg, network to huggingface.co and *.hf.co once
+# (python with mujoco, numpy, opencv, onnxruntime, pillow), ffmpeg (no drawtext needed), network to huggingface.co and *.hf.co once
 # for the policies. The simulation runs in real time by design (robotd's 50 Hz loop is wall clock):
 # about 17 minutes for 16 carols. Rendering on a GPU (MUJOCO_GL=egl) takes a few minutes.
 set -euo pipefail
@@ -93,10 +93,11 @@ $PY -c "import json;[print(o['id'],o['sit']-1.0,o['dur']+1.5) for o in json.load
 while read id t0 dur; do
   n=$((n+1)); fd="$S/frames_$id"; rm -rf "$fd"
   (cd "$RL" && FPS=$FPS PYTHONPATH=src $PY "$HERE/render_duet.py" "$S/traj_all.npz" "$t0" "$dur" "$fd")
-  $PY -c "import json;print(json.load(open('$PACKS/titles.json'))['$id'])" > "$S/t1.txt"
-  echo "left: sitting    right: standing    Pollen duck-sim, official policies" > "$S/t2.txt"
-  ffmpeg -y -hide_banner -loglevel error -framerate "$FPS" -i "$fd/%05d.jpg" -i "$PACKS/$id-sit.wav" \
-    -filter_complex "[0:v]drawtext=fontfile=$F:textfile=$S/t1.txt:x=32:y=28:fontsize=44:fontcolor=white:box=1:boxcolor=black@0.4:boxborderw=10,drawtext=fontfile=$F:textfile=$S/t2.txt:x=32:y=h-58:fontsize=26:fontcolor=white:box=1:boxcolor=black@0.4:boxborderw=8[v];[1:a]adelay=1000:all=1[a]" \
+  title=$($PY -c "import json;print(json.load(open('$PACKS/titles.json'))['$id'])")
+  $PY "$HERE/caption.py" "${W:-1920}" "${H:-1080}" "$title" \
+    "left: sitting    right: standing    Pollen duck-sim, official policies" "$F" "$S/caption.png"
+  ffmpeg -nostdin -y -hide_banner -loglevel error -framerate "$FPS" -i "$fd/%05d.jpg" -i "$PACKS/$id-sit.wav" -i "$S/caption.png" \
+    -filter_complex "[0:v][2:v]overlay=0:0[v];[1:a]adelay=1000:all=1[a]" \
     -map "[v]" -map "[a]" -t "$dur" -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -c:a aac -b:a 160k \
     "$OUT/$(printf %02d $n)_$id.mp4"
   rm -rf "$fd"; echo "   $(printf %02d $n) $id"

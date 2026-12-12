@@ -1,7 +1,7 @@
 """Export every songbook carol as two robotd emotion packs (sitting and standing), from the studio.
 
     pip install playwright && python3 -m playwright install chromium
-    python3 export_packs.py [studio_url] [out_dir]
+    python3 export_packs.py [studio_url] [out_dir]     (studio_url: http://localhost:8765/studio)
 
 Uses the studio's own "On your Microduck" card (web/duck-pack.js) with one voice, so the packs are
 exactly what a user downloads. Files: <id>-sit.json/.wav and <id>-stand.json/.wav.
@@ -9,7 +9,9 @@ exactly what a user downloads. Files: <id>-sit.json/.wav and <id>-stand.json/.wa
 import sys, time, pathlib
 from playwright.sync_api import sync_playwright
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
+URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/studio"
+if URL.rstrip("/").endswith(":8765"):           # "/" is show.html, with the studio in an iframe
+    URL = URL.rstrip("/") + "/studio"
 OUT = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else "packs"); OUT.mkdir(parents=True, exist_ok=True)
 
 with sync_playwright() as p:
