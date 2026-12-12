@@ -156,6 +156,16 @@ async def open_stage(pose, log=lambda m: None):
     return f"Open: {POSES[pose]}, {len(sg['segments'])} carols, {n / sg['fps'] / 60:.1f} min. Press Play to watch, or Render."
 
 
+def _frames(frames_dir):
+    """Movie Capture's frames, wherever under frames_dir it put them (a <stem>_frames folder), in frame order:
+    they are named <stem>.<stage frame>.png, and the number is not zero-padded."""
+    import re
+    from .take import FRAME_EXTS
+    fs = [os.path.join(r, f) for r, _, names in os.walk(frames_dir) for f in names if f.lower().endswith(FRAME_EXTS)]
+    num = lambda p: int((re.search(r"(\d+)\.[A-Za-z]+$", p) or re.search(r"(\d+)", "0")).group(1))
+    return sorted(fs, key=num)
+
+
 async def capture(first, frames, fps, frames_dir, stem, status):
     """Movie Capture (real-time RTX, 1920x1080) over stage frames first .. first+frames-1."""
     import omni.kit.app
@@ -190,7 +200,7 @@ async def capture(first, frames, fps, frames_dir, stem, status):
             break
         if time.monotonic() - seen > 2:
             seen = time.monotonic()
-            n = sum(1 for f in os.listdir(frames_dir) if f.lower().endswith(FRAME_EXTS))
+            n = len(_frames(frames_dir))
             if n != n_last:
                 n_last, still = n, time.monotonic()
             elif n > 0 and time.monotonic() - still > 60:            # frames stopped coming
@@ -200,7 +210,7 @@ async def capture(first, frames, fps, frames_dir, stem, status):
                     pass
                 raise RuntimeError("Movie Capture stalled")
             status(n, frames)
-    out = sorted(os.path.join(frames_dir, f) for f in os.listdir(frames_dir) if f.lower().endswith(FRAME_EXTS))
+    out = _frames(frames_dir)
     if not out:
         raise RuntimeError("Movie Capture made no frames (cancelled?)")
     return out
