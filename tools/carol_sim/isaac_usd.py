@@ -114,9 +114,16 @@ for c in carols:
                     o.Set(Gf.Quatf(w, x, y, z), tc)
             tr = pos[i, :, trunk]                          # every duck's trunk
             tgt = np.array([tr[:, 0].mean(), tr[:, 1].mean(), 0.12])
-            span = float(tr[:, 1].max() - tr[:, 1].min())
+            # Side-on to the line, so the first duck stays on the left and the last on the right. Sitting down
+            # and standing up walk and turn the ducks a little every carol; a camera fixed on +x ends up
+            # looking at a turned duck side-on, or past one duck at another.
+            ab = tr[-1, :2] - tr[0, :2]
+            span = float(np.linalg.norm(ab))
+            r = ab / span if span > 1e-6 else np.array([0.0, 1.0])     # the camera's right
+            f = np.array([-r[1], r[0]])                                 # where it looks (ducks face +x at the start)
             dist = max(0.8, (span / 2 + 0.2) / math.tan(HFOV / 2))
-            e = np.array([tgt[0] + dist * 0.98, tgt[1] + dist * 0.10, 0.12 + dist * 0.16])   # ducks face +x
+            xy = tgt[:2] - 0.98 * dist * f + 0.10 * dist * r
+            e = np.array([xy[0], xy[1], 0.12 + dist * 0.16])
             k = 0.03 * 30 / fps                            # a steady follow; a cut at each carol
             look = tgt if look is None else look + (tgt - look) * k
             eye = e if eye is None else eye + (e - eye) * k
