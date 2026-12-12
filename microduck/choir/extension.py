@@ -820,12 +820,22 @@ class MicroduckChoirExtension(omni.ext.IExt):
             asyncio.ensure_future(self._reload_self())
 
     # ---- every frame ----
+    def _check_update(self, scene):
+        box = self._server.box
+        if box.update_stamp != getattr(self, "_update_seen", None):   # an update was staged
+            self._update_seen = box.update_stamp
+            upd = self.pending_update()
+            self._pending_sha = upd.get("sha") if upd else None
+            if scene is not None:
+                scene.show_update(upd)
+
     def _on_update(self, _e):
         scene = getattr(self, "_scene", None)
         if scene is not None:
             scene.place()
         if self._server:
             self._api_requests(scene)
+            self._check_update(scene)                  # the Install button, whatever stage is open
         from . import carolsim
         if carolsim.stage_pose(omni.usd.get_context().get_stage()):
             return                                     # a Pollen-sim stage: no choir, no set, no sky here
@@ -868,12 +878,6 @@ class MicroduckChoirExtension(omni.ext.IExt):
             self._carol_shown = msg
             if scene is not None and msg:
                 scene.take_status(msg)
-        if box.update_stamp != getattr(self, "_update_seen", None):   # an update was staged
-            self._update_seen = box.update_stamp
-            upd = self.pending_update()
-            self._pending_sha = upd.get("sha") if upd else None
-            if scene is not None:
-                scene.show_update(upd)
         if box.lab_request is not None:                    # a lab experiment (lab.py), from /api/lab
             req, box.lab_request = box.lab_request, None
             try:
