@@ -781,7 +781,9 @@ window.__take=async(opts={})=>{
   let peak=0;for(let i=0;i<mix.length;i++)peak=Math.max(peak,Math.abs(mix[i]));
   if(peak>.98){const k=.98/peak;for(let i=0;i<mix.length;i++)mix[i]*=k}
 
-  /* the moves, on a fixed clock */
+  /* the moves, on a fixed clock. The note cursor goes back to the top here, after the await: a song still
+     playing live walks the same cursor while the audio renders, and would leave the beak seconds behind */
+  anim.forEach(a=>{a.k=0});
   const n=stg.length,frames=[],step=1/fps;
   for(let k=0;k*step<=dur+1e-9;k++){const t=k*step;
     const want=stg.map((d,i)=>+mouthOf(i,t).toFixed(3)),reach=stg.map((d,i)=>+(+reachOf(i)||0).toFixed(3)),
@@ -794,6 +796,9 @@ window.__take=async(opts={})=>{
     solo:stg.findIndex(d=>d.part===3),show:window.__show?window.__show():null,
     fields:['t','want','beats','reach'],frames},wav:wav32(mix)};
 };
+/* for the carol packs (duck-pack.js): the songbook's current carol, its four compiled parts, tempo and voices */
+window.__carol=()=>{if(page!=='songs')return null;const s=currentSong();
+  return{song:s,score:ST.compileSong(s,versesOf(s),st.pad,st.key),tempo:st.tempo||100,voices:st.n}};
 /* for the Isaac Sim link: who is on stage and how open each beak is right now */
 window.__duckState=()=>(duckTargets(),{playing,ducks:stage.map(d=>({label:d.label,seed:d.p.seed,beat:!!(d.beat||d.dub)})),open:anim.map(a=>+a.open.toFixed(3)),
   bpm:anim.map(a=>a.bpm||null),solo:stage.findIndex(d=>d.part===3),show:window.__show?window.__show():null,
@@ -801,4 +806,5 @@ window.__duckState=()=>(duckTargets(),{playing,ducks:stage.map(d=>({label:d.labe
   want:anim.map(a=>+(a.want??0).toFixed(3)),beats:anim.map(a=>a.beats==null?null:+a.beats.toFixed(3)),reach:anim.map(a=>+(a.reach??0).toFixed(3))});
 }
 </script>
+<script src="duck-pack.js"></script>
 </body></html>
