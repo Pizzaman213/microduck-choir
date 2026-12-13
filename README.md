@@ -28,10 +28,13 @@ The app has three tabs:
 - **Carols:** every carol on its own sub-tab. Watch its Isaac Sim video, standing or sitting, with a chart of the
   beak and head moves that follows the video, see its words, and copy the commands that run it on the duck (alone, on a pad button,
   or as a choir).
-- **Custom song:** make your own. Drop in a recording of the tune (sing it on "la", hum, whistle, or play one
-  instrument) and the notes, speed, bars and chords are filled in for you. Type the words, press **Sing** to
-  hear the duck sing it with its beak moving, then **Add to songs.js**. The tab shows the commands that build
-  the song and put it on the duck.
+- **Custom song:** upload a recording of your song (sing it on "la", hum, whistle, or play one instrument). The
+  app hears the notes, speed, bars and chords, makes the duck's files (standing, sitting and the choir MIDI) and
+  saves it as a carol in `carols/`, checked like the others. It gets its own sub-tab under Carols, and
+  `./install.sh <its name>` puts it on the duck. Type words over the "la"s and press **Save carol** to update it;
+  **Remove** takes away your own carols (never the shipped ones). Notes, speed and chords can be fixed by hand
+  under the fold-out. The duck on the page is Pollen's Microduck model in 3D (drag to turn it); in the Carols tab
+  your own carols play on it, head and beak moving as their files say, since they have no Isaac Sim video.
 
 Everything runs on your computer. Stop the app with Ctrl+C.
 
