@@ -4,6 +4,16 @@ Sixteen Christmas carols for [Pollen Robotics' Microduck](https://github.com/pol
 the duck sings each one in its own voice, moving its beak with the words and its head with the beat,
 sitting or standing. Two or more ducks can sing them together in four parts.
 
+| | |
+|:---:|:---:|
+| [![Jingle Bells](docs/gifs/jingle-bells.gif)](carols/jingle-bells/) | [![Deck the Halls](docs/gifs/deck-the-halls.gif)](carols/deck-the-halls/) |
+| **Jingle Bells** | **Deck the Halls** |
+| [![We Wish You a Merry Christmas](docs/gifs/we-wish-you.gif)](carols/we-wish-you/) | [![Silent Night](docs/gifs/silent-night.gif)](carols/silent-night/) |
+| **We Wish You a Merry Christmas** | **Silent Night** |
+
+*Four of the carols, sung standing, in Pollen's simulator with its official walking policy (rendered in
+Isaac Sim). Every carol has a sitting version too, and the duck can also [dance](#the-dances).*
+
 ## Quick start (one duck, over USB-C)
 
 ```bash
