@@ -8,6 +8,8 @@ and music video they came from are on the `isaac-studio` branch; never merge bet
   `order.json` and `titles.json` list them. Don't edit these by hand: rebuild them.
 - `start.py`: the app (`python3 start.py`): serves `tools/generator/app.html` (tabs: Overview, Carols with a sub-tab per carol, Custom song) on
   127.0.0.1, with `/api/detect` (a recording through `wav2song.analyze`) and `/api/add` (an entry into `songs.js`). It answers byte ranges, so the audio player can seek.
+- `videos/`: the Isaac Sim renders at 720p (`<id>-stand.mp4`, `<id>-sit.mp4`, `dance-<id>.mp4`), made from the
+  `renders/carol-sim-*.zip` on `isaac-studio`. Each starts 1.0 s before its carol's WAV; the app's Carols tab relies on it.
 - `install.sh`: copies carols to a duck (duckctl, or ssh/scp to microduck@192.168.42.1) and restarts robotd.
 - `docs/robot.md`: the user guide. Keep it in step with Pollen's `docs/robot/cheatsheet.md` and `duckctl.md`.
 - `tools/generator/`: `carols.html` (the songbook page: synthesis, the beak curve, `window.__take`,
