@@ -30,7 +30,44 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Location', APP)
             self.end_headers()
             return
+        rng = self.headers.get('Range', '')
+        if rng.startswith('bytes='):                              # the audio player seeks with byte ranges
+            p = pathlib.Path(self.translate_path(self.path))
+            if p.is_file():
+                return self.send_range(p, rng[6:].split(',')[0])
         super().do_GET()
+
+    def send_range(self, p, spec):
+        size = p.stat().st_size
+        a, _, z = spec.partition('-')
+        try:
+            start, end = (int(a), int(z) if z else size - 1) if a else (max(0, size - int(z)), size - 1)
+        except ValueError:
+            return super().do_GET()
+        if start >= size or start > end:
+            self.send_response(416)
+            self.send_header('Content-Range', f'bytes */{size}')
+            self.end_headers()
+            return
+        end = min(end, size - 1)
+        self.send_response(206)
+        self.send_header('Content-Type', self.guess_type(str(p)))
+        self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
+        self.send_header('Content-Length', str(end - start + 1))
+        self.send_header('Accept-Ranges', 'bytes')
+        self.end_headers()
+        with open(p, 'rb') as f:
+            f.seek(start)
+            left = end - start + 1
+            while left > 0:
+                chunk = f.read(min(1 << 16, left))
+                if not chunk:
+                    break
+                try:
+                    self.wfile.write(chunk)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
+                left -= len(chunk)
 
     def reply(self, code, obj):
         b = json.dumps(obj).encode()

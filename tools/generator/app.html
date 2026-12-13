@@ -68,6 +68,32 @@ nav.tabs a:focus-visible{outline:3px solid #fff}
 .alt .card{background:var(--bg)}
 .flow{color:var(--ink)}
 
+/* carols tab */
+.cwrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+.clist{display:grid;gap:4px;position:sticky;top:76px;max-height:calc(100vh - 96px);overflow-y:auto;padding-right:4px}
+.clist a{display:flex;align-items:center;min-height:44px;padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:600;color:var(--ink)}
+.clist a:hover{background:var(--panel)}
+.clist a[aria-selected=true]{background:var(--yel);color:var(--yelink)}
+.clist a:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media(max-width:860px){.cwrap{grid-template-columns:minmax(0,1fr)}.clist{position:static;display:flex;overflow-x:auto;max-height:none;padding-bottom:6px}.clist a{flex:none}}
+.chead{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:20px;align-items:center;background:var(--char);color:#f2f3f5;border-radius:16px;padding:clamp(16px,2.5vw,28px)}
+.chead p{color:#c4c9d1;margin:0 0 10px}
+.chead h2{color:#fff}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.facts span{background:#2e333a;border-radius:8px;padding:4px 10px;font-size:14px;color:#dfe3e8}
+.pose{display:flex;gap:6px;margin-bottom:12px}
+.pose button{background:#2e333a;border-color:#2e333a;color:#fff}
+.pose button.on{background:var(--yel);border-color:var(--yel);color:var(--yelink)}
+.chead audio{width:100%;max-width:520px;display:block}
+#duck2{width:100%}
+@media(max-width:600px){.chead{grid-template-columns:minmax(0,1fr)}#duck2{width:150px;justify-self:center}}
+.csec{margin-top:26px}
+#mchart{display:block;width:100%;cursor:pointer}
+.lyrics{font-size:17px;line-height:1.7;background:var(--panel);border-radius:12px;padding:14px 18px}
+.lyrics div{min-height:1.2em}
+.simgif{max-width:480px;width:100%;border-radius:12px;display:block}
+.cmd+.cmd{margin-top:8px}
+
 /* custom song */
 .top{background:var(--char);color:#f2f3f5}
 .top .in{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:center}
@@ -121,6 +147,7 @@ footer p{max-width:none}
 <nav class="tabs" role="tablist" aria-label="Pages">
  <b><i aria-hidden="true"></i>Microduck Carols</b>
  <a href="#overview" role="tab" id="t-overview" aria-controls="overview">Overview</a>
+ <a href="#carols" role="tab" id="t-carols" aria-controls="carols">Carols</a>
  <a href="#custom" role="tab" id="t-custom" aria-controls="custom">Custom song</a>
 </nav>
 
@@ -187,8 +214,8 @@ footer p{max-width:none}
 <section class="band alt">
  <div class="in">
   <h2>The carols</h2>
-  <p>Each one plays standing with <code>robotctl robot do &lt;id&gt;-stand</code>, or sitting with <code>-sit</code>.</p>
-  <div class="cards" id="carols"></div>
+  <p>Each one plays standing with <code>robotctl robot do &lt;id&gt;-stand</code>, or sitting with <code>-sit</code>. Click one to hear it and see how to run it.</p>
+  <div class="cards" id="carolcards"></div>
  </div>
 </section>
 
@@ -203,6 +230,60 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/jingle-bells-dance.jso
    <div class="dance"><img src="../../dances/duck-dubstep/duck-dubstep.gif" alt="A Microduck dancing to Duck dubstep"><b>Duck dubstep</b>
     <div class="cmd"><pre>./install.sh duck-dubstep
 ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre><button type="button">Copy</button></div></div>
+  </div>
+ </div>
+</section>
+</div>
+
+<!-- ================= CAROLS ================= -->
+<div role="tabpanel" id="carols" aria-labelledby="t-carols" hidden>
+<section class="band">
+ <div class="in cwrap">
+  <nav class="clist" id="clist" role="tablist" aria-label="Carols" aria-orientation="vertical"></nav>
+  <div id="carol" role="tabpanel" aria-live="polite">
+   <div class="chead">
+    <div>
+     <h2 id="ctitle"></h2>
+     <p id="ccredit"></p>
+     <div class="facts" id="cfacts"></div>
+     <div class="pose" role="group" aria-label="Standing or sitting"><button type="button" id="pstand" class="on">Standing</button><button type="button" id="psit">Sitting</button></div>
+     <audio id="caudio" controls preload="metadata"></audio>
+    </div>
+    <svg id="duck2" viewBox="0 0 220 230" role="img" aria-label="The duck, moving its beak and head from this carol's motion file as it plays">
+     <ellipse cx="110" cy="220" rx="70" ry="7" fill="#000" opacity=".3"/>
+     <g id="legs2"><rect x="72" y="150" width="22" height="52" rx="7" fill="#3a3f47"/><rect x="126" y="150" width="22" height="52" rx="7" fill="#3a3f47"/>
+     <rect x="76" y="156" width="14" height="16" rx="4" fill="#e9ebee"/><rect x="130" y="156" width="14" height="16" rx="4" fill="#e9ebee"/></g>
+     <rect x="64" y="198" width="38" height="16" rx="6" fill="#f6b900"/><rect x="118" y="198" width="38" height="16" rx="6" fill="#f6b900"/>
+     <g id="body2"><rect x="70" y="112" width="80" height="50" rx="16" fill="#e9ebee"/><rect x="70" y="140" width="80" height="22" rx="8" fill="#c9cdd3"/>
+     <rect x="101" y="88" width="18" height="30" rx="6" fill="#3a3f47"/>
+     <g id="head2">
+      <path d="M48 70 Q48 18 110 18 Q172 18 172 70 L172 82 L48 82 Z" fill="#f4f5f7"/>
+      <path d="M58 70 Q60 30 110 28 Q160 30 162 70 Z" fill="#2a2e35"/>
+      <circle cx="110" cy="52" r="15" fill="#3d434c"/><circle cx="110" cy="52" r="8" fill="#111317"/><circle cx="106" cy="48" r="3" fill="#7d8794"/>
+      <rect x="44" y="72" width="132" height="12" rx="4" fill="#f6b900"/>
+      <g id="jaw2"><rect x="50" y="84" width="120" height="9" rx="3" fill="#e0a600"/><rect x="56" y="84" width="108" height="4" fill="#6b4f00" opacity=".55"/></g>
+     </g></g>
+    </svg>
+   </div>
+
+   <div class="csec">
+    <h3>What the duck does</h3>
+    <p class="hint" style="margin:0 0 8px">From this carol's motion file. The beak opens on every syllable; the head nods with the beat. Click the chart to jump there.</p>
+    <svg id="mchart" role="img" aria-label="The beak opening and head nod over the whole carol"></svg>
+   </div>
+
+   <div class="csec">
+    <h3>Run it on the duck</h3>
+    <ol class="steps" id="crun"></ol>
+   </div>
+   <div class="two csec">
+    <div>
+     <h3>Words</h3>
+     <div class="lyrics" id="cwords"></div>
+     <p class="hint" id="cverse"></p>
+    </div>
+    <div id="cgif"></div>
+   </div>
   </div>
  </div>
 </section>
@@ -333,9 +414,10 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 /* ---------- tabs ---------- */
-function showTab(){const t=location.hash==='#custom'?'custom':'overview';
- ['overview','custom'].forEach(k=>{$(k).hidden=k!==t;$('t-'+k).setAttribute('aria-selected',k===t)});
- if(t==='custom')drawRoll()}
+function showTab(){const h=location.hash.slice(1),t=h==='custom'?'custom':h.startsWith('carols')?'carols':'overview';
+ ['overview','carols','custom'].forEach(k=>{$(k).hidden=k!==t;$('t-'+k).setAttribute('aria-selected',k===t)});
+ if(t==='custom')drawRoll();
+ if(t==='carols')openCarol(h.slice(7)||null)}
 window.addEventListener('hashchange',showTab);
 
 /* copy buttons, everywhere */
@@ -344,9 +426,82 @@ document.addEventListener('click',async e=>{const b=e.target.closest('.cmd butto
  setTimeout(()=>b.textContent='Copy',1600)});
 
 /* ---------- overview: the carols ---------- */
-function showCarols(list){$('carols').innerHTML=list.map(([id,t])=>`<div class="card"><b>${esc(t)}</b><code>${esc(id)}-stand · ${esc(id)}-sit</code></div>`).join('')}
-fetch('../../carols/titles.json').then(r=>r.json()).then(o=>showCarols(Object.entries(o)))
+let CAROLS=[];
+function showCarols(list){CAROLS=list;
+ $('carolcards').innerHTML=list.map(([id,t])=>`<a class="card" href="#carols-${esc(id)}" style="text-decoration:none;color:inherit"><b>${esc(t)}</b><code>${esc(id)}-stand · ${esc(id)}-sit</code></a>`).join('');
+ $('clist').innerHTML=list.map(([id,t])=>`<a href="#carols-${esc(id)}" role="tab" id="ct-${esc(id)}" aria-selected="false">${esc(t)}</a>`).join('');
+ if(!$('carols').hidden)openCarol(location.hash.slice(8)||null)}
+const carolsReady=fetch('../../carols/titles.json').then(r=>r.json()).then(o=>showCarols(Object.entries(o)))
  .catch(()=>showCarols((window.SONGS||[]).map(s=>[s.id,s.title])));
+
+/* ---------- carols tab: one carol at a time ---------- */
+const GIFS=['jingle-bells','deck-the-halls','we-wish-you','silent-night'];
+let cur=null,pose='stand',KF=[],craf=0;
+const caud=$('caudio'),mchart=$('mchart');
+function cmd(t){return `<div class="cmd"><pre>${esc(t)}</pre><button type="button">Copy</button></div>`}
+function wordsOf(song){if(!song)return '';
+ return song.verses[0].split('/').map(line=>`<div>${esc(window.Studio.syllables(line.trim()||'~').filter(x=>x&&x!=='/').map(x=>x.text).join('').trim())}</div>`).join('')}
+async function openCarol(id){
+ await carolsReady;
+ if(!CAROLS.length)return;
+ if(!id||!CAROLS.some(c=>c[0]===id))id=CAROLS[0][0];
+ document.querySelectorAll('#clist a').forEach(a=>a.setAttribute('aria-selected',a.id==='ct-'+id));
+ if(id===cur)return;
+ cur=id;const title=(CAROLS.find(c=>c[0]===id)||[])[1]||id,song=(window.SONGS||[]).find(s=>s.id===id);
+ $('ctitle').textContent=title;
+ $('ccredit').textContent=song?song.credit:'';
+ const facts=song?[`${song.bpm} beats a minute${song.beat==='eighth'?' (eighths)':''}`,`${song.meter} time`]:[];
+ $('cfacts').innerHTML=facts.concat(['<span id="clen"></span>']).map(f=>f.startsWith('<')?f:`<span>${esc(f)}</span>`).join('');
+ $('cwords').innerHTML=wordsOf(song);
+ $('cverse').textContent=song&&song.verses.length>1?`The duck sings the first verse. The songbook has ${song.verses.length}.`:'';
+ $('cgif').innerHTML=GIFS.includes(id)?`<h3 style="margin-top:18px">In Pollen's simulator</h3><img class="simgif" src="../../docs/gifs/${id}.gif" alt="A Microduck singing ${esc(title)} in the simulator">`:'';
+ $('crun').innerHTML=[
+  `<li><div><p>Plug the duck's head in with USB-C and copy this carol on (both versions):</p>${cmd('./install.sh '+id)}</div></li>`,
+  `<li><div><p>Press Start on the pad so the duck stands, then open a terminal on it:</p>${cmd('ssh microduck@192.168.42.1')}</div></li>`,
+  `<li><div><p>Play it standing, or sitting (after a sitting one, press A to stand up):</p>${cmd('robotctl robot do '+id+'-stand')}${cmd('robotctl robot do '+id+'-sit')}</div></li>`,
+  `<li><div><p>Or put it on a pad button:</p>${cmd('sudo robotctl pad bind y '+id+'-stand')}</div></li>`,
+  `<li><div><p>Several ducks in four parts: install the choir file on every duck, find its number, and start it on each one (see <code>docs/robot.md</code>):</p>${cmd('./install.sh --midi '+id+'\nrobotctl chorale list\nrobotctl chorale --piece <number>')}</div></li>`,
+  `<li><div><p>Try it first in Pollen's simulator:</p>${cmd('tools/sim/run_all.sh carols/'+id+' out/')}</div></li>`
+ ].join('');
+ loadPose();
+}
+async function loadPose(){
+ $('pstand').className=pose==='stand'?'on':'';$('psit').className=pose==='sit'?'on':'';
+ const base=`../../carols/${cur}/${cur}-${pose}`;caud.src=base+'.wav';KF=[];drawChart();setDuck(0);
+ try{KF=(await (await fetch(base+'.json')).json()).keyframes||[]}catch(e){KF=[]}
+ const n=KF.length?KF[KF.length-1].t:0;$('clen')&&($('clen').textContent=n?`${Math.floor(n/60)}:${String(Math.round(n%60)).padStart(2,'0')} long`:'');
+ drawChart();setDuck(0)}
+$('pstand').addEventListener('click',()=>{if(pose!=='stand'){pose='stand';loadPose()}});
+$('psit').addEventListener('click',()=>{if(pose!=='sit'){pose='sit';loadPose()}});
+function at(t){if(!KF.length)return null;let lo=0,hi=KF.length-1;if(t<=KF[0].t)return KF[0];if(t>=KF[hi].t)return KF[hi];
+ while(hi-lo>1){const m=(lo+hi)>>1;if(KF[m].t<=t)lo=m;else hi=m}
+ const a=KF[lo],b=KF[hi],u=(t-a.t)/(b.t-a.t),o={};for(const k in a)o[k]=k==='mouth'?a[k]:a[k]+(b[k]-a[k])*u;return o}
+function setDuck(t){const k=at(t)||{mouth:.1,head_pitch:0,head_roll:0,head_yaw:0,neck:0,body_z:0};
+ $('jaw2').setAttribute('transform',`translate(0 ${(k.mouth*16).toFixed(1)})`);
+ const deg=x=>(x*57.3).toFixed(2);
+ $('head2').setAttribute('transform',`translate(${(k.head_yaw*30).toFixed(1)} ${(-(k.head_pitch+k.neck)*30).toFixed(1)}) rotate(${deg(k.head_roll)} 110 82)`);
+ $('body2').setAttribute('transform',`translate(0 ${(-k.body_z*800).toFixed(1)})`);
+ const ph=$('phead');if(ph&&KF.length){const W=+mchart.dataset.w,x=40+(W-50)*t/KF[KF.length-1].t;ph.setAttribute('x1',x);ph.setAttribute('x2',x)}}
+function drawChart(){
+ const W=Math.max(320,mchart.parentNode.clientWidth),L=40,R=10,bh=70,H=bh*2+44;mchart.dataset.w=W;
+ let s='';const end=KF.length?KF[KF.length-1].t:1,x=t=>L+(W-L-R)*t/end;
+ const lane=(y0,lab,key,lo,hi,col,step)=>{
+  s+=`<rect x="${L}" y="${y0}" width="${W-L-R}" height="${bh}" rx="6" fill="currentColor" fill-opacity=".05"/>`;
+  s+=`<text x="${L-6}" y="${y0+bh/2+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${lab}</text>`;
+  if(!KF.length)return;const y=v=>y0+bh-4-(bh-8)*(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo);let d='';
+  KF.forEach((k,i)=>{const X=x(k.t).toFixed(1),Y=y(k[key]).toFixed(1);d+=i?(step?`H${X}V${Y}`:`L${X} ${Y}`):`M${X} ${Y}`});
+  s+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>`};
+ lane(4,'Beak','mouth',0,1,'#e0a600',true);lane(bh+14,'Head','head_pitch',-.35,.35,'#d8344a',false);
+ for(let t=0;t<=end;t+=10)s+=`<text x="${x(t)}" y="${H-4}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".6">${t}s</text>`;
+ s+=`<line id="phead" x1="${L}" x2="${L}" y1="0" y2="${bh*2+18}" stroke="currentColor" stroke-width="2"/>`;
+ mchart.setAttribute('viewBox',`0 0 ${W} ${H}`);mchart.setAttribute('height',H);mchart.innerHTML=s;setDuck(caud.currentTime||0)}
+mchart.addEventListener('click',e=>{if(!KF.length)return;const r=mchart.getBoundingClientRect(),W=+mchart.dataset.w,x=(e.clientX-r.left)*W/r.width;
+ caud.currentTime=Math.max(0,(x-40)/(W-50)*KF[KF.length-1].t);setDuck(caud.currentTime)});
+const tickC=()=>{setDuck(caud.currentTime);if(!caud.paused)craf=requestAnimationFrame(tickC)};
+caud.addEventListener('play',()=>{cancelAnimationFrame(craf);tickC()});
+caud.addEventListener('seeked',()=>setDuck(caud.currentTime));
+caud.addEventListener('pause',()=>setDuck(caud.currentTime));
+let lastCW=0;const cro=new ResizeObserver(()=>{const w=mchart.parentNode.clientWidth;if(w&&w!==lastCW){lastCW=w;drawChart()}});cro.observe(mchart.parentNode);
 
 /* ---------- custom song ---------- */
 const V=window.DuckVoice,C=V.chorale,ST=window.Studio,SR=V.SR;

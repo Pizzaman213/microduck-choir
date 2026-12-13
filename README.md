@@ -22,9 +22,12 @@ pip install numpy          # only for turning recordings into songs
 python3 start.py           # opens http://localhost:8000 in your browser
 ```
 
-The app has two tabs:
+The app has three tabs:
 
 - **Overview:** the carols and dances, how they work, and the three commands that put them on your duck.
+- **Carols:** every carol on its own sub-tab. Play it standing or sitting and watch the duck's beak and head move
+  from its motion file, see its words, and copy the commands that run it on the duck (alone, on a pad button,
+  or as a choir).
 - **Custom song:** make your own. Drop in a recording of the tune (sing it on "la", hum, whistle, or play one
   instrument) and the notes, speed, bars and chords are filled in for you. Type the words, press **Sing** to
   hear the duck sing it with its beak moving, then **Add to songs.js**. The tab shows the commands that build
