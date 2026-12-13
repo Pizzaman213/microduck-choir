@@ -117,6 +117,7 @@ nav.tabs a:focus-visible{outline:3px solid #fff}
 #custom .stage figcaption{position:absolute;left:0;right:0;bottom:46px;color:#202428;font-weight:600;font-size:20px}
 #custom .stage .simtag{position:absolute;left:12px;bottom:10px;font-size:12px;color:#fff;background:rgba(20,22,26,.72);padding:3px 8px;border-radius:4px;pointer-events:none}
 #custom .side{min-width:0}
+#custom .stagepose{position:absolute;top:14px;right:14px;z-index:1}
 #custom .top .in{display:block}
 #custom .side .band{padding-inline:clamp(20px,3.5vw,48px)}
 #custom .side .top{padding-block:clamp(28px,4vw,56px)}
@@ -334,6 +335,7 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
     </g>
    </svg>
    <figcaption id="lyricnow" aria-live="polite"></figcaption>
+   <div class="pose stagepose" role="group" aria-label="Standing or sitting"><button type="button" id="dstand" class="on">Stand</button><button type="button" id="dsit">Sit</button></div>
    <span class="simtag">Pollen's Microduck model · drag to turn</span>
   </figure>
  <div class="side">
@@ -749,7 +751,9 @@ const jaw=$('jaw'),head=$('head');
 const setMouth=o=>jaw.setAttribute('transform',`translate(0 ${(o*16).toFixed(1)})`);
 const navh=()=>document.documentElement.style.setProperty('--navh',document.querySelector('nav.tabs').offsetHeight+'px');navh();addEventListener('resize',navh);
 let D3=null;$('duck3d').hidden=false;
-Duck3D.create($('duck3d'),{dist:.8,pitch:.12}).then(d=>{D3=d;$('duck').style.display='none'}).catch(()=>{$('duck3d').hidden=true});
+const dpose=p=>{$('dstand').className=p==='STAND'?'on':'';$('dsit').className=p==='SIT'?'on':'';D3&&D3.pose(p)};
+$('dstand').addEventListener('click',()=>dpose('STAND'));$('dsit').addEventListener('click',()=>dpose('SIT'));
+Duck3D.create($('duck3d'),{dist:.8,pitch:.12}).then(d=>{D3=d;$('duck').style.display='none'}).catch(()=>{$('duck3d').hidden=true;document.querySelector('.stagepose').hidden=true});
 function build(){const s=song(),score=ST.compileSong(s,[0],'words',0),beatS=60/s.bpm,ss=C.cast(SEEDS.slice(0,st.n).map(V.personality));
  return {score,beatS,ss,total:Math.trunc((score.beats*beatS+2)*SR),key:JSON.stringify([s.melody,s.chords,st.words,s.bpm,st.n])}}
 function render(p,done){

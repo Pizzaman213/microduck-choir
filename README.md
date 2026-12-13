@@ -35,6 +35,8 @@ The app has three tabs:
   **Remove** takes away your own carols (never the shipped ones). Notes, speed and chords can be fixed by hand
   under the fold-out. The duck on the page is Pollen's Microduck model in 3D (drag to turn it); in the Carols tab
   your own carols play on it, head and beak moving as their files say, since they have no Isaac Sim video.
+  To try it, upload `tools/generator/examples/twinkle-words.wav` (the duck's voice singing Twinkle Twinkle) and paste
+  the words from `twinkle-words.txt` next to it.
 
 Everything runs on your computer. Stop the app with Ctrl+C.
 
