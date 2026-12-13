@@ -108,19 +108,23 @@ nav.tabs a:focus-visible{outline:3px solid #fff}
 .stage{display:grid;justify-items:center}
 #duck{width:min(100%,260px)}
 #duck3d{width:min(100%,300px);height:330px;display:block}
-/* Custom song: a full-width split, Isaac Sim's grey stage on the left, the upload on the right, a bar between */
-#custom .top{padding:0}
-#custom .top .in{max-width:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:stretch;min-height:clamp(440px,62vh,660px)}
-#custom .stage{order:-1;position:relative;align-content:end;justify-items:stretch;border-right:8px solid var(--yel);
- background:linear-gradient(180deg,#e4e6e8 0%,#cdd0d3 34%,#b9bbbd 34.4%,#a3a5a7 60%,#8b8d8f 100%)}
-#custom #duck3d{width:100%;height:100%;min-height:400px;position:absolute;inset:0}
-#custom .stage figcaption{position:absolute;left:0;right:0;bottom:16px;color:#202428;font-weight:600;font-size:18px}
+/* Custom song: the whole tab is a 50/50 split. Left, the duck on Isaac Sim's grey stage, held in view while the
+   right side scrolls; a yellow bar runs down the middle; right, the upload and everything after it. */
+#custom .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#custom .stage{margin:0;position:sticky;top:var(--navh,61px);height:calc(100vh - var(--navh,61px));display:grid;
+ border-right:8px solid var(--yel);background:linear-gradient(180deg,#e6e8ea 0%,#cfd2d5 60%,#c2c5c8 100%)}
+#custom #duck3d{width:100%;height:100%;position:absolute;inset:0}
+#custom .stage figcaption{position:absolute;left:0;right:0;bottom:46px;color:#202428;font-weight:600;font-size:20px}
 #custom .stage .simtag{position:absolute;left:12px;bottom:10px;font-size:12px;color:#fff;background:rgba(20,22,26,.72);padding:3px 8px;border-radius:4px;pointer-events:none}
-#custom .top .in>div{padding:clamp(24px,4vw,56px) max(4vw,16px);align-self:center}
-@media(max-width:860px){#custom .top .in{grid-template-columns:minmax(0,1fr)}#custom .stage{display:grid;min-height:380px;border-right:0;border-bottom:8px solid var(--yel)}}
+#custom .side{min-width:0}
+#custom .top .in{display:block}
+#custom .side .band{padding-inline:clamp(20px,3.5vw,48px)}
+#custom .side .top{padding-block:clamp(28px,4vw,56px)}
+#custom .words{grid-template-columns:minmax(0,1fr)}
+@media(max-width:860px){#custom .split{grid-template-columns:minmax(0,1fr)}#custom .stage{display:grid;position:relative;top:0;height:380px;border-right:0;border-bottom:8px solid var(--yel)}}
 .d3wrap{position:relative;width:100%}
-#c3d{width:100%;aspect-ratio:16/9;border-radius:12px;display:block;background:radial-gradient(ellipse at 50% 85%,#3a404a,#1d2026 70%)}
-.d3note{position:absolute;left:12px;bottom:10px;font-size:13px;color:#aab1bb;pointer-events:none}
+#c3d{width:100%;aspect-ratio:16/9;border-radius:12px;display:block;background:linear-gradient(180deg,#e6e8ea 0%,#cfd2d5 60%,#c2c5c8 100%)}
+.d3note{position:absolute;left:12px;bottom:10px;font-size:12px;color:#fff;background:rgba(20,22,26,.72);padding:3px 8px;border-radius:4px;pointer-events:none}
 .chead video.audio{aspect-ratio:auto;height:54px;background:transparent}
 .stage figcaption{color:#aab1bb;font-size:14px;text-align:center;min-height:1.5em}
 @media(max-width:860px){.top .in{grid-template-columns:minmax(0,1fr)}.stage{display:none}}
@@ -310,24 +314,8 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
 
 <!-- ================= CUSTOM SONG ================= -->
 <div role="tabpanel" id="custom" aria-labelledby="t-custom" hidden>
-<header class="band top">
- <div class="in">
-  <div>
-   <h1>Make your own carol</h1>
-   <p>Upload a recording of your song. The duck learns it, and it's saved with the other carols, ready to put on your duck.</p>
-   <div class="drop" id="drop">
-    <label for="file"><b>Drop your song here</b>, or <u>choose a file</u></label>
-    <input type="file" id="file" accept="audio/*,.wav">
-    <span class="or">Sing it on "la", hum, whistle, or play it on one instrument. WAV works anywhere; other formats need ffmpeg.</span>
-   </div>
-   <ol class="flow3" aria-label="What happens">
-    <li id="f1"><b>1</b>Listen to your tune</li>
-    <li id="f2"><b>2</b>Make the duck's files</li>
-    <li id="f3"><b>3</b>Save it as a carol</li>
-   </ol>
-   <div id="detmsg" class="say" aria-live="polite"></div>
-  </div>
-  <figure class="stage" style="margin:0">
+<div class="split">
+  <figure class="stage">
    <canvas id="duck3d" role="img" aria-label="Pollen's Microduck robot, in 3D: its beak moves as it sings. Drag to turn it." hidden></canvas>
    <svg id="duck" viewBox="0 0 220 230" role="img" aria-label="A Microduck robot whose beak opens as it sings">
     <ellipse cx="110" cy="220" rx="70" ry="7" fill="#000" opacity=".3"/>
@@ -348,6 +336,24 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
    <figcaption id="lyricnow" aria-live="polite"></figcaption>
    <span class="simtag">Pollen's Microduck model · drag to turn</span>
   </figure>
+ <div class="side">
+<header class="band top">
+ <div class="in">
+  <div>
+   <h1>Make your own carol</h1>
+   <p>Upload a recording of your song. The duck learns it, and it's saved with the other carols, ready to put on your duck.</p>
+   <div class="drop" id="drop">
+    <label for="file"><b>Drop your song here</b>, or <u>choose a file</u></label>
+    <input type="file" id="file" accept="audio/*,.wav">
+    <span class="or">Sing it on "la", hum, whistle, or play it on one instrument. WAV works anywhere; other formats need ffmpeg.</span>
+   </div>
+   <ol class="flow3" aria-label="What happens">
+    <li id="f1"><b>1</b>Listen to your tune</li>
+    <li id="f2"><b>2</b>Make the duck's files</li>
+    <li id="f3"><b>3</b>Save it as a carol</li>
+   </ol>
+   <div id="detmsg" class="say" aria-live="polite"></div>
+  </div>
  </div>
 </header>
 
@@ -415,11 +421,13 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
   </div>
  </div>
 </main>
+ </div>
+</div>
 </div>
 
 <footer class="band">
  <div class="in">
-  <p>A community project for <a href="https://github.com/pollen-robotics/microduck">Pollen Robotics' Microduck</a>, not made by Pollen Robotics. The voice is Pollen's <code>sounds</code> crate and chorale (Apache-2.0), translated to JavaScript. The 3D duck is <a href="https://github.com/pollen-robotics/microduck_rl">Pollen's Microduck model</a>, simplified (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>). Everything runs on this computer.</p>
+  <p>A community project for <a href="https://github.com/pollen-robotics/microduck">Pollen Robotics' Microduck</a>, not made by Pollen Robotics. The voice is Pollen's <code>sounds</code> crate and chorale (Apache-2.0), translated to JavaScript. The 3D duck is <a href="https://github.com/pollen-robotics/microduck_rl">Pollen's Microduck model</a>, repacked (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>). Everything runs on this computer.</p>
  </div>
 </footer>
 
@@ -739,6 +747,7 @@ Promise.all([customReady,carolsReady]).then(drawMine);
 let cache=null,job=null,src=null,playing=false,t0=0,perf=null,raf=0;
 const jaw=$('jaw'),head=$('head');
 const setMouth=o=>jaw.setAttribute('transform',`translate(0 ${(o*16).toFixed(1)})`);
+const navh=()=>document.documentElement.style.setProperty('--navh',document.querySelector('nav.tabs').offsetHeight+'px');navh();addEventListener('resize',navh);
 let D3=null;$('duck3d').hidden=false;
 Duck3D.create($('duck3d'),{dist:.8,pitch:.12}).then(d=>{D3=d;$('duck').style.display='none'}).catch(()=>{$('duck3d').hidden=true});
 function build(){const s=song(),score=ST.compileSong(s,[0],'words',0),beatS=60/s.bpm,ss=C.cast(SEEDS.slice(0,st.n).map(V.personality));

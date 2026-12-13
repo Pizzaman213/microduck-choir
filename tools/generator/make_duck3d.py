@@ -5,10 +5,10 @@
 
 MuJoCo loads Pollen's own robot description (microduck_rl, robot/microduck/scene_walk.xml) exactly as the
 simulator does. This writes every visible part: the body tree, each joint's axis, the STAND and SIT poses, and
-each mesh, simplified by vertex clustering so the page loads quickly. model.json holds the layout, model.bin the
-meshes (float32 positions, uint32 indices).
+each mesh at full detail. model.json holds the layout, model.bin the meshes: positions as int16 within each mesh's
+box (`lo` + (q + 32768) / 65535 * `size`, finer than 2 microns), and uint16 triangle indices.
 
-The meshes are Pollen Robotics' (CC BY-NC-SA 4.0); these are simplified copies, under the same license.
+The meshes are Pollen Robotics' (CC BY-NC-SA 4.0); these are repacked copies, under the same license.
 """
 import json, pathlib, sys
 import numpy as np
@@ -17,29 +17,6 @@ import mujoco
 SRC = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else
                    pathlib.Path.home() / 'microduck_rl/src/mjlab_microduck/robot/microduck/scene_walk.xml')
 OUT = pathlib.Path(__file__).resolve().parent / 'duck3d'
-CELL = 0.0016          # metres: vertices closer than this merge (the duck stands about 0.25 m tall)
-
-
-def cluster(v, f, cell):
-    """Vertex clustering: snap to a grid, merge each cell's vertices into their mean, drop collapsed faces."""
-    if len(f) < 60:
-        return v, f
-    key = np.floor(v / cell).astype(np.int64)
-    _, inv = np.unique(key, axis=0, return_inverse=True)
-    inv = inv.reshape(-1)
-    n = inv.max() + 1
-    nv = np.zeros((n, 3))
-    np.add.at(nv, inv, v)
-    nv /= np.bincount(inv, minlength=n)[:, None]
-    nf = inv[f]
-    keep = (nf[:, 0] != nf[:, 1]) & (nf[:, 1] != nf[:, 2]) & (nf[:, 0] != nf[:, 2])
-    nf = nf[keep]
-    _, first = np.unique(np.sort(nf, axis=1), axis=0, return_index=True)
-    nf = nf[np.sort(first)]
-    used = np.unique(nf)
-    remap = -np.ones(n, np.int64)
-    remap[used] = np.arange(len(used))
-    return nv[used], remap[nf]
 
 
 def main():
@@ -71,9 +48,13 @@ def main():
         if mid not in meshes:
             a, nv = m.mesh_vertadr[mid], m.mesh_vertnum[mid]
             b, nf = m.mesh_faceadr[mid], m.mesh_facenum[mid]
-            v, f = cluster(m.mesh_vert[a:a + nv].astype(np.float64), m.mesh_face[b:b + nf].astype(np.int64), CELL)
-            pv, pf = v.astype('<f4').tobytes(), f.astype('<u4').tobytes()
-            meshes[mid] = {'v': [off, len(v)], 'f': [off + len(pv), len(f)]}
+            v = m.mesh_vert[a:a + nv].astype(np.float64)
+            f = m.mesh_face[b:b + nf]
+            assert nv < 65536, 'a mesh too big for uint16 indices'
+            lo, size = v.min(0), np.maximum(v.max(0) - v.min(0), 1e-9)
+            q = np.round((v - lo) / size * 65535) - 32768
+            pv, pf = q.astype('<i2').tobytes(), f.astype('<u2').tobytes()
+            meshes[mid] = {'v': [off, int(nv)], 'f': [off + len(pv), int(nf)], 'lo': lo.round(7).tolist(), 'size': size.round(7).tolist()}
             blobs += [pv, pf]
             off += len(pv) + len(pf)
         mat = m.geom_matid[g]
@@ -83,7 +64,7 @@ def main():
     OUT.mkdir(exist_ok=True)
     (OUT / 'model.bin').write_bytes(b''.join(blobs))
     (OUT / 'model.json').write_text(json.dumps({
-        'source': 'Pollen Robotics microduck_rl, robot/microduck/scene_walk.xml (meshes CC BY-NC-SA 4.0, simplified)',
+        'source': 'Pollen Robotics microduck_rl, robot/microduck/scene_walk.xml (meshes CC BY-NC-SA 4.0, repacked)',
         'bodies': bodies, 'joints': joints, 'poses': poses, 'geoms': geoms,
         'meshes': {str(k): v for k, v in meshes.items()}}, separators=(',', ':')))
     tris = sum(v['f'][1] for v in meshes.values())

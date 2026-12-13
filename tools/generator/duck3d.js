@@ -35,14 +35,22 @@
 
   const VS = `attribute vec3 p;attribute vec3 n;uniform mat4 P,V,M;varying vec3 vn;varying vec3 vw;
 void main(){vec4 w=M*vec4(p,1.);vw=w.xyz;vn=mat3(M)*n;gl_Position=P*V*w;}`;
-  const FS = `precision mediump float;varying vec3 vn;varying vec3 vw;uniform vec4 col;uniform vec3 eye;uniform float floor_;
+  /* the floor: Isaac Sim's plain grey ground, a faint 10 cm grid, the duck's soft shadow, fading out far away */
+  const FS = (deriv) => `${deriv ? '#extension GL_OES_standard_derivatives : enable\n' : ''}precision highp float;
+varying vec3 vn;varying vec3 vw;uniform vec4 col;uniform vec3 eye;uniform float floor_;uniform vec2 foot;
 void main(){
- if(floor_>0.){float r=length(vw.xy);float a=smoothstep(.16,.0,r)*.45;gl_FragColor=vec4(0.,0.,0.,a);return;}
+ if(floor_>0.){
+  vec2 g=vw.xy/.1;float line=0.;
+  ${deriv ? 'vec2 w=fwidth(g);vec2 gr=abs(fract(g-.5)-.5)/max(w,1e-4);line=(1.-min(min(gr.x,gr.y),1.))*(1.-smoothstep(.04,.2,max(w.x,w.y)));' : ''}
+  float sh=smoothstep(.15,.0,length(vw.xy-foot))*.38+smoothstep(.06,.0,length(vw.xy-foot))*.15;
+  vec3 c=vec3(.6,.605,.61)*(1.-line*.09)*(1.-sh);
+  float d=length(vw.xy-eye.xy);float a=1.-smoothstep(.9,2.6,d);
+  gl_FragColor=vec4(c,a);return;}
  vec3 N=normalize(vn);vec3 E=normalize(eye-vw);if(dot(N,E)<0.)N=-N;
- vec3 L1=normalize(vec3(.6,.5,.9)),L2=normalize(vec3(-.7,-.4,.3));
- float d=max(dot(N,L1),0.)*.75+max(dot(N,L2),0.)*.25;
- float sp=pow(max(dot(reflect(-L1,N),E),0.),32.)*.25;float rim=pow(1.-max(dot(N,E),0.),3.)*.18;
- gl_FragColor=vec4(col.rgb*(.32+d)+sp+rim,1.);}`;
+ vec3 L1=normalize(vec3(.5,.45,.95)),L2=normalize(vec3(-.7,-.5,.35));
+ float d=max(dot(N,L1),0.)*.7+max(dot(N,L2),0.)*.22+max(N.z,0.)*.08;
+ vec3 H=normalize(L1+E);float sp=pow(max(dot(N,H),0.),48.)*.22;float rim=pow(1.-max(dot(N,E),0.),3.)*.12;
+ vec3 c=col.rgb*(.34+d)+sp+rim;gl_FragColor=vec4(pow(c,vec3(.96)),1.);}`;
 
   async function create(canvas, opts = {}) {
     const base = opts.base || here + 'duck3d/';
@@ -54,27 +62,45 @@ void main(){
 
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
       if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o };
-    const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); const deriv = !!gl.getExtension('OES_standard_derivatives');
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS(deriv)));
     gl.linkProgram(prog); gl.useProgram(prog);
     const U = n => gl.getUniformLocation(prog, n), aP = gl.getAttribLocation(prog, 'p'), aN = gl.getAttribLocation(prog, 'n');
 
-    /* each mesh: flat-shaded triangles (position + face normal) */
-    const bufs = {};
+    /* each mesh at full detail: int16 positions in the mesh's box, uint16 triangles. Shaded smooth across each
+       surface and sharp at the CAD edges: a corner takes the normals of the triangles at its vertex that turn
+       less than 35° from its own. */
+    const COS = Math.cos(35 * Math.PI / 180), bufs = {};
     for (const [id, m] of Object.entries(model.meshes)) {
-      const v = new Float32Array(bin, m.v[0], m.v[1] * 3), f = new Uint32Array(bin, m.f[0], m.f[1] * 3);
-      const out = new Float32Array(f.length * 6);
-      for (let i = 0; i < f.length; i += 3) {
-        const a = f[i]*3, b = f[i+1]*3, c = f[i+2]*3;
+      const q = new Int16Array(bin, m.v[0], m.v[1] * 3), f = new Uint16Array(bin, m.f[0], m.f[1] * 3), nv = m.v[1], nf = m.f[1];
+      const v = new Float32Array(nv * 3);
+      for (let i = 0; i < nv * 3; i++) v[i] = m.lo[i % 3] + (q[i] + 32768) / 65535 * m.size[i % 3];
+      const fn = new Float32Array(nf * 3), un = new Float32Array(nf * 3);
+      for (let t = 0; t < nf; t++) {
+        const a = f[t*3]*3, b = f[t*3+1]*3, c = f[t*3+2]*3;
         const ux = v[b]-v[a], uy = v[b+1]-v[a+1], uz = v[b+2]-v[a+2], wx = v[c]-v[a], wy = v[c+1]-v[a+1], wz = v[c+2]-v[a+2];
-        let nx = uy*wz-uz*wy, ny = uz*wx-ux*wz, nz = ux*wy-uy*wx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-        for (let k = 0; k < 3; k++) { const s = f[i+k]*3, o = (i+k)*6;
-          out[o] = v[s]; out[o+1] = v[s+1]; out[o+2] = v[s+2]; out[o+3] = nx; out[o+4] = ny; out[o+5] = nz }
+        const nx = uy*wz-uz*wy, ny = uz*wx-ux*wz, nz = ux*wy-uy*wx, l = Math.hypot(nx, ny, nz) || 1;
+        fn[t*3] = nx; fn[t*3+1] = ny; fn[t*3+2] = nz; un[t*3] = nx/l; un[t*3+1] = ny/l; un[t*3+2] = nz/l;
+      }
+      const cnt = new Uint32Array(nv + 1);
+      for (let i = 0; i < f.length; i++) cnt[f[i] + 1]++;
+      for (let i = 0; i < nv; i++) cnt[i + 1] += cnt[i];
+      const fill = cnt.slice(0, nv), adj = new Uint32Array(f.length);
+      for (let i = 0; i < f.length; i++) adj[fill[f[i]]++] = (i / 3) | 0;
+      const out = new Float32Array(f.length * 6);
+      for (let i = 0; i < f.length; i++) {
+        const t = (i / 3) | 0, vi = f[i], o = i * 6;
+        let nx = 0, ny = 0, nz = 0;
+        for (let k = cnt[vi]; k < cnt[vi + 1]; k++) { const u = adj[k];
+          if (un[u*3]*un[t*3] + un[u*3+1]*un[t*3+1] + un[u*3+2]*un[t*3+2] >= COS) { nx += fn[u*3]; ny += fn[u*3+1]; nz += fn[u*3+2] } }
+        const l = Math.hypot(nx, ny, nz) || 1;
+        out[o] = v[vi*3]; out[o+1] = v[vi*3+1]; out[o+2] = v[vi*3+2]; out[o+3] = nx/l; out[o+4] = ny/l; out[o+5] = nz/l;
       }
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);
       bufs[id] = { b, n: f.length };
     }
-    const fl = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, fl);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-.3,-.3,0,0,0,1, .3,-.3,0,0,0,1, .3,.3,0,0,0,1, -.3,-.3,0,0,0,1, .3,.3,0,0,0,1, -.3,.3,0,0,0,1]), gl.STATIC_DRAW);
+    const F = 4, fl = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, fl);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-F,-F,0,0,0,1, F,-F,0,0,0,1, F,F,0,0,0,1, -F,-F,0,0,0,1, F,F,0,0,0,1, -F,F,0,0,0,1]), gl.STATIC_DRAW);
 
     const jointsOf = model.bodies.map(() => []);
     for (const j of model.joints) jointsOf[j.body].push(j);
@@ -111,11 +137,12 @@ void main(){
       gl.uniform3fv(U('eye'), eye);
       const at = b => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aN);
         gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 24, 12) };
-      /* the shadow on the floor */
-      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-      gl.uniform1f(U('floor_'), 1); gl.uniformMatrix4fv(U('M'), false, I()); at(fl); gl.drawArrays(gl.TRIANGLES, 0, 6);
-      gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(U('floor_'), 0);
       const W = bodyMatrices();
+      /* the floor, under the duck's feet */
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniform1f(U('floor_'), 1); gl.uniform2f(U('foot'), W[1][12] + 0.005, W[1][13]);
+      gl.uniformMatrix4fv(U('M'), false, I()); at(fl); gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.disable(gl.BLEND); gl.uniform1f(U('floor_'), 0);
       for (const g of model.geoms) {
         const b = bufs[g.mesh]; if (!b) continue;
         gl.uniformMatrix4fv(U('M'), false, mul(W[g.body], mul(T(...g.pos), Q(g.quat))));
