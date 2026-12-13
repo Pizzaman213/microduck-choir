@@ -142,6 +142,20 @@ def spinning(moves, spin, t, r, planned):
     return planned
 
 
+def groove(g, s, beat, on):
+    """The groove, at s seconds into the song: what it adds to the head, and the body pose for when the duck
+    is on the spot. Every swing is 2 beats or slower (1.6 Hz at most on a real duck). g: the dance's
+    "groove" (metres and radians)."""
+    b = s / beat
+    dip = 0.5 + 0.5 * math.cos(math.pi * b)       # knees bent on beats 1 and 3
+    swing = math.sin(math.pi * b / 2)              # side to side, once every 4 beats
+    pump = math.sin(math.pi * b)                   # chicken neck: beak forward, back, head kept level
+    head = {"neck": g["pump"] * pump * on, "head_pitch": -0.8 * g["pump"] * pump * on,
+            "head_roll": -g["tilt"] * swing * on, "head_yaw": g["look"] * math.sin(math.pi * b / 8) * on}
+    pose = {"z": -g["bounce"] * dip * on, "roll": g["sway"] * swing * on, "pitch": g["nod"] * dip * on}
+    return head, pose
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("dance")
@@ -152,7 +166,9 @@ def main():
     d = json.load(open(a.dance))
     keys, moves = d["keyframes"], d["moves"]
     ts = [k["t"] for k in keys]
-    end, beat, sway = ts[-1], 60.0 / d["bpm"], d.get("sway", 0.0)
+    end, beat = ts[-1], 60.0 / d["bpm"]
+    g = d.get("groove") or {"bounce": 0, "sway": d.get("sway", 0.0), "nod": 0, "pump": 0, "tilt": 0, "look": 0}
+    sing = (d["lead"], max(k["t"] for k in keys if k.get("mouth", 0) > 0.05))
     wav = os.path.join(os.path.dirname(os.path.abspath(a.dance)), d["wav"])
 
     r = Robot(a.socket)
@@ -183,6 +199,7 @@ def main():
     t0 = time.monotonic()
     k, last = 0, None
     spin = {}                                      # move index -> {"from": turned at start, "done": t, "end": t}
+    fired = set()                                  # skill moves (kicks) already asked for
     try:
         while not stop.is_set():
             t = time.monotonic() - t0
@@ -192,17 +209,29 @@ def main():
             vx, vy, vyaw, walking = twist(moves, t)
             if closed:
                 vx, vy, vyaw, walking = spinning(moves, spin, t, r, (vx, vy, vyaw, walking))
+            cur = next((i for i, m in enumerate(moves) if m["t0"] <= t < m["t1"]), None)
+            overrun = any(sp["end"] is None and t >= moves[i]["t1"] for i, sp in spin.items())
+            if cur is not None and moves[cur].get("skill") and not overrun:  # a kick: one of the robot's own skills, on the beat
+                walking = True                     # no body pose while it runs
+                if cur not in fired:
+                    fired.add(cur)
+                    r.id += 1
+                    r._send({"jsonrpc": "2.0", "id": r.id, "method": "robot.do",
+                             "params": {"skill": moves[cur]["skill"]}})
             r.notify("robot.move", {"vx": vx, "vy": vy, "vyaw": vyaw})
+            on = min(1.0, max(0.0, t - sing[0]), max(0.0, sing[1] - t))   # in over the first second, out at the end
+            head, pose = groove(g, t - d["lead"], beat, on)
             if walking:                            # robotd zeroes the walk while a body pose is held
                 if last is not True:
                     r.notify("robot.pose", {"z": 0.0, "roll": 0.0, "pitch": 0.0, "active": False})
-            else:                                  # a groove: bounce (the pack's body_z) and lean every 2 beats
-                s = t - d["lead"]
-                lean = sway * math.sin(math.pi * s / (2 * beat)) if 0 <= s <= ts[-1] - d["lead"] - 3 else 0.0
-                r.notify("robot.pose", {"z": v["body_z"], "roll": lean, "pitch": v["body_pitch"], "active": True})
+            else:                                  # on the spot: bounce, lean, nod
+                r.notify("robot.pose", {"z": max(-0.025, pose["z"] + v["body_z"]), "roll": pose["roll"],
+                                        "pitch": pose["pitch"] + v["body_pitch"], "active": True})
             last = walking
-            r.notify("robot.head", {"neck_pitch": v["neck"], "head_pitch": v["head_pitch"],
-                                    "head_yaw": v["head_yaw"], "head_roll": v["head_roll"]})
+            r.notify("robot.head", {"neck_pitch": v["neck"] + head["neck"],
+                                    "head_pitch": v["head_pitch"] + head["head_pitch"],
+                                    "head_yaw": v["head_yaw"] + head["head_yaw"],
+                                    "head_roll": v["head_roll"] + head["head_roll"], "alpha": 0.4})
             r.notify("robot.mouth", {"open": max(0.0, min(1.0, v["mouth"]))})
             k += 1
             time.sleep(max(0.0, t0 + k / HZ - time.monotonic()))
