@@ -8,12 +8,12 @@
 It only listens on this computer (127.0.0.1). Everything runs here: the duck voice in the browser, and the
 recording converter (tools/generator/wav2song.py, needs numpy) in this script. Stop it with Ctrl+C.
 """
-import argparse, functools, http.server, json, pathlib, sys, tempfile, threading, webbrowser
+import argparse, base64, functools, http.server, json, pathlib, re, shutil, subprocess, sys, tempfile, threading, webbrowser
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / 'tools' / 'generator'))
 APP = '/tools/generator/app.html'
-MAX_UPLOAD = 60 * 1024 * 1024
+MAX_UPLOAD = 200 * 1024 * 1024
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -80,10 +80,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def body(self):
         n = int(self.headers.get('Content-Length') or 0)
         if n > MAX_UPLOAD:
-            raise ValueError('That file is too big (60 MB at most).')
+            raise ValueError('That file is too big (200 MB at most).')
         return self.rfile.read(n)
 
     def do_POST(self):
+        try:
+            if self.path.startswith('/api/save'):
+                return self.reply(200, save_carol(json.loads(self.body())))
+            if self.path.startswith('/api/remove'):
+                return self.reply(200, remove_carol(json.loads(self.body())['id']))
+        except (ValueError, KeyError, json.JSONDecodeError) as e:
+            return self.reply(400, {'error': str(e)})
+        except Exception as e:
+            return self.reply(500, {'error': f'{type(e).__name__}: {e}'})
         try:
             import wav2song
         except ImportError as e:
@@ -108,6 +117,91 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.reply(400, {'error': str(e)})
         except Exception as e:                                    # a bad file should not stop the app
             return self.reply(500, {'error': f'{type(e).__name__}: {e}'})
+
+
+# ---------- your own carols: saved like the shipped ones, and listed in carols/custom.json ----------
+CAROLS = ROOT / 'carols'
+SONGS = ROOT / 'tools' / 'generator' / 'songs.js'
+ID = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
+
+
+def _json(p, default):
+    try:
+        return json.loads(p.read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def _entry_span(s, sid):
+    """Where a song's entry sits in songs.js, written as the app writes it: '{\\n  id: ...' to '\\n},\\n'."""
+    m = re.search(r"\{\n  id: '" + re.escape(sid) + r"'", s)
+    if not m:
+        return None
+    end = s.find('\n},\n', m.start())
+    return (m.start(), end + 4) if end > 0 else None
+
+
+def save_carol(req):
+    """Write a carol made in the app: its five files in carols/<id>/, its entry in songs.js, and its place
+    in order.json and titles.json. Saving one of your own again replaces it; a shipped carol is never touched."""
+    sid, title, entry, files = req['id'], req['title'].strip() or req['id'], req['entry'], req['files']
+    if not ID.match(sid) or len(sid) > 60:
+        raise ValueError('The song name must be letters, numbers and dashes.')
+    custom = _json(CAROLS / 'custom.json', [])
+    order, titles = _json(CAROLS / 'order.json', []), _json(CAROLS / 'titles.json', {})
+    if sid in order and sid not in custom:
+        raise ValueError(f'"{sid}" is one of the shipped carols: pick another title.')
+    want = {f'{sid}-stand.json', f'{sid}-stand.wav', f'{sid}-sit.json', f'{sid}-sit.wav', f'{sid}.mid'}
+    if set(files) != want:
+        raise ValueError('The carol is missing some of its files.')
+    if f"id: '{sid}'" not in entry or not entry.lstrip().startswith('{'):
+        raise ValueError('That is not a song entry.')
+    d = CAROLS / sid
+    d.mkdir(exist_ok=True)
+    for name, data in files.items():
+        (d / name).write_bytes(base64.b64decode(data) if not name.endswith('.json') else data.encode())
+    s = SONGS.read_text()
+    entry = entry if entry.endswith('\n') else entry + '\n'
+    span = _entry_span(s, sid)
+    if span:
+        s = s[:span[0]] + entry + s[span[1]:]
+    else:
+        end = s.rindex('];')
+        s = s[:end] + entry + s[end:]
+    SONGS.write_text(s)
+    if sid not in order:
+        order.append(sid)
+    titles[sid] = title
+    if sid not in custom:
+        custom.append(sid)
+    (CAROLS / 'order.json').write_text(json.dumps(order, indent=1))
+    (CAROLS / 'titles.json').write_text(json.dumps(titles, indent=1))
+    (CAROLS / 'custom.json').write_text(json.dumps(custom, indent=1))
+    # check its files the way every carol is checked before it goes on a duck
+    r = subprocess.run([sys.executable, str(ROOT / 'tools' / 'check.py')], capture_output=True, text=True)
+    mine = [l.strip() for l in r.stdout.splitlines() if f' {sid}' in l]
+    return {'id': sid, 'checks': mine, 'ok': bool(mine) and all(l.startswith('ok') for l in mine)}
+
+
+def remove_carol(sid):
+    custom = _json(CAROLS / 'custom.json', [])
+    if sid not in custom:
+        raise ValueError('Only your own carols can be removed.')
+    shutil.rmtree(CAROLS / sid, ignore_errors=True)
+    s = SONGS.read_text()
+    span = _entry_span(s, sid)
+    if span:
+        SONGS.write_text(s[:span[0]] + s[span[1]:])
+    order, titles = _json(CAROLS / 'order.json', []), _json(CAROLS / 'titles.json', {})
+    (CAROLS / 'order.json').write_text(json.dumps([o for o in order if o != sid], indent=1))
+    titles.pop(sid, None)
+    (CAROLS / 'titles.json').write_text(json.dumps(titles, indent=1))
+    left = [c for c in custom if c != sid]
+    if left:
+        (CAROLS / 'custom.json').write_text(json.dumps(left, indent=1))
+    else:
+        (CAROLS / 'custom.json').unlink(missing_ok=True)
+    return {'id': sid}
 
 
 def main():

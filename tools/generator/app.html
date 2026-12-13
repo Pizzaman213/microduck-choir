@@ -131,13 +131,30 @@ textarea{width:100%;min-height:100px;border-radius:12px;border:1.5px solid var(-
 .chords{display:flex;flex-wrap:wrap;gap:8px}
 .chords label{min-width:92px}
 .sing{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#title{font-size:18px;font-weight:600}
 .prog{flex:1 1 140px;height:8px;border-radius:4px;background:var(--panel);overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:var(--yel)}
 #msg{font-size:15px;color:var(--soft)}
 .code{position:relative;background:var(--char);color:#e9ecef;border-radius:14px;padding:14px 90px 14px 16px;overflow-x:auto}
 .code pre{margin:0;white-space:pre}
 .code button{position:absolute;top:8px;right:8px;background:var(--yel);border-color:var(--yel);color:var(--yelink)}
-#addmsg{font-weight:600;margin-top:10px}
+.flow3{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.flow3 li{display:flex;align-items:center;gap:8px;background:#2e333a;border-radius:10px;padding:8px 12px;font-size:15px;color:#c4c9d1}
+.flow3 b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#454b54;color:#fff;font:700 13px Outfit,sans-serif}
+.flow3 li.now{color:#fff}.flow3 li.now b{background:var(--yel);color:var(--yelink)}
+.flow3 li.done{color:#fff}.flow3 li.done b{background:#2f9e5b;color:#fff}
+.say{margin-top:12px;font-size:15px;color:#e9ecef;min-height:1.5em}
+.song{display:grid;gap:12px}
+.song .bar{margin:0}
+.song .prog{flex:none;height:6px}
+#msg{margin:0}
+#saved{background:light-dark(#e9f6ee,#16301f);border-radius:12px;padding:14px 16px}
+#saved p{margin:0 0 8px}
+details#more{border:1.5px solid var(--line);border-radius:14px;padding:12px 16px}
+details#more summary{cursor:pointer;font-weight:600;min-height:28px}
+.mine{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mine a{font-weight:600}
+.mine button{min-height:38px;padding:0 12px}
 footer{font-size:14px;color:var(--soft)}
 footer p{max-width:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -280,14 +297,19 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
 <header class="band top">
  <div class="in">
   <div>
-   <h1>Make your own song</h1>
-   <p>Drop in a recording of the tune and everything is filled in for you: notes, speed, bars and chords. Then type the words, press Sing to hear the duck, and add it to the songbook.</p>
+   <h1>Make your own carol</h1>
+   <p>Upload a recording of your song. The duck learns it, and it's saved with the other carols, ready to put on your duck.</p>
    <div class="drop" id="drop">
-    <label for="file"><b>Drop a recording here</b>, or <u>choose a file</u></label>
+    <label for="file"><b>Drop your song here</b>, or <u>choose a file</u></label>
     <input type="file" id="file" accept="audio/*,.wav">
-    <span class="or">Sing on "la", hum, whistle, or play one instrument. WAV works anywhere; other formats need ffmpeg.</span>
-    <div id="detmsg" aria-live="polite"></div>
+    <span class="or">Sing it on "la", hum, whistle, or play it on one instrument. WAV works anywhere; other formats need ffmpeg.</span>
    </div>
+   <ol class="flow3" aria-label="What happens">
+    <li id="f1"><b>1</b>Listen to your tune</li>
+    <li id="f2"><b>2</b>Make the duck's files</li>
+    <li id="f3"><b>3</b>Save it as a carol</li>
+   </ol>
+   <div id="detmsg" class="say" aria-live="polite"></div>
   </div>
   <figure class="stage" style="margin:0">
    <svg id="duck" viewBox="0 0 220 230" role="img" aria-label="A Microduck robot whose beak opens as it sings">
@@ -313,76 +335,68 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
 
 <main class="band">
  <div class="in ed">
-  <div class="bar">
-   <label class="grow">Song title<input type="text" id="title" autocomplete="off"></label>
-   <label>Speed (beats a minute)<input type="number" id="bpm" min="40" max="220" step="1" style="width:120px"></label>
-   <label>Beats in a bar<select id="meter"><option value="4/4">4 (4/4)</option><option value="3/4">3 (3/4, waltz)</option><option value="6/8">6 (6/8)</option></select></label>
-   <label>Beats before bar 1<select id="pick"><option value="0">None</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
-   <label>Start from<select id="example"><option value="">Choose…</option><option value="twinkle">Twinkle Twinkle</option><option value="jingle">Jingle Bells, first lines</option><option value="blank">An empty grid</option></select></label>
-  </div>
-
-  <div>
-   <div class="bar" style="margin-bottom:8px">
-    <div class="lens" id="lens" role="group" aria-label="Length of new notes"><span>New note length</span></div>
-    <button type="button" id="undo">Undo</button>
-    <button type="button" id="del">Delete last note</button>
+  <div class="song">
+   <div class="bar">
+    <label class="grow">Name<input type="text" id="title" autocomplete="off"></label>
+    <div class="sing">
+     <button type="button" id="sing" style="min-width:120px">Listen</button>
+     <button type="button" class="go" id="save" style="min-width:150px">Save carol</button>
+    </div>
    </div>
-   <div class="rollwrap"><svg class="roll" id="roll" tabindex="0" role="img" aria-label="Note grid: each row is a pitch, each column a beat. Click past the last note to add one; click above or below a note to change its pitch."></svg></div>
-   <p class="hint">Click to the right of the last note to add one. Click another row above or below a note to change its pitch. Notes follow one another with no gaps.</p>
-  </div>
-
-  <div class="words">
-   <div>
-    <label for="lyrics" style="color:var(--ink);font-weight:600;font-size:16px">Words: one syllable for each note</label>
-    <textarea id="lyrics" spellcheck="false"></textarea>
-    <div class="count" id="count" aria-live="polite"><span class="dot"></span><span></span></div>
-   </div>
-   <div class="tips">
-    <p><b>How to split words</b></p>
-    <p><code>Twin- kle</code> A dash joins a syllable to the next one, so "Twinkle" uses two notes.</p>
-    <p><code>~</code> Keeps singing the last syllable over the next note.</p>
-    <p><code>/</code> Starts a new line on the song sheet. It doesn't use a note.</p>
-   </div>
-  </div>
-
-  <div>
-   <h3>Chords</h3>
-   <p class="hint" style="margin:0 0 8px">The three harmony ducks sing these. Auto picks one for each bar from its notes.</p>
-   <div class="chords" id="chords"></div>
-  </div>
-
-  <div class="sing">
-   <button type="button" class="go" id="sing" style="min-width:140px">Sing</button>
-   <div class="lens" role="group" aria-label="How many ducks"><button type="button" id="solo">1 duck</button><button type="button" id="choir">4 ducks</button></div>
    <div class="prog" aria-hidden="true"><i id="prog"></i></div>
-   <span id="msg"></span>
+   <p id="msg" aria-live="polite"></p>
+   <div id="saved" hidden></div>
+
+   <div class="words">
+    <div>
+     <label for="lyrics" style="color:var(--ink);font-weight:600;font-size:16px">Words (optional): one syllable for each note</label>
+     <textarea id="lyrics" spellcheck="false"></textarea>
+     <div class="count" id="count" aria-live="polite"><span class="dot"></span><span></span></div>
+    </div>
+    <div class="tips">
+     <p><b>Leave the "la"s, or type your words over them.</b> Then press Save carol again.</p>
+     <p><code>Twin- kle</code> A dash joins a syllable to the next, so "Twinkle" uses two notes.</p>
+     <p><code>~</code> Holds the last syllable over the next note. <code>/</code> Starts a new line.</p>
+    </div>
+   </div>
+  </div>
+
+  <details id="more">
+   <summary>Fix notes, speed and chords</summary>
+   <div class="ed" style="margin-top:14px">
+    <div class="bar">
+     <label>Speed (beats a minute)<input type="number" id="bpm" min="40" max="220" step="1" style="width:120px"></label>
+     <label>Beats in a bar<select id="meter"><option value="4/4">4 (4/4)</option><option value="3/4">3 (3/4, waltz)</option><option value="6/8">6 (6/8)</option></select></label>
+     <label>Beats before bar 1<select id="pick"><option value="0">None</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+     <label>Or start from<select id="example"><option value="">Choose…</option><option value="twinkle">Twinkle Twinkle</option><option value="jingle">Jingle Bells, first lines</option><option value="blank">An empty grid</option></select></label>
+    </div>
+    <div>
+     <div class="bar" style="margin-bottom:8px">
+      <div class="lens" id="lens" role="group" aria-label="Length of new notes"><span>New note length</span></div>
+      <button type="button" id="undo">Undo</button>
+      <button type="button" id="del">Delete last note</button>
+      <div class="lens" role="group" aria-label="How many ducks when you listen"><button type="button" id="solo">1 duck</button><button type="button" id="choir">4 ducks</button></div>
+     </div>
+     <div class="rollwrap"><svg class="roll" id="roll" tabindex="0" role="img" aria-label="Note grid: each row is a pitch, each column a beat. Click past the last note to add one; click above or below a note to change its pitch."></svg></div>
+     <p class="hint">Click to the right of the last note to add one. Click another row above or below a note to change its pitch.</p>
+    </div>
+    <div>
+     <h3>Chords</h3>
+     <div class="chords" id="chords"></div>
+    </div>
+    <div>
+     <h3>The songs.js entry</h3>
+     <div class="code"><pre id="entry"></pre><button type="button" id="copyb">Copy</button></div>
+    </div>
+   </div>
+  </details>
+
+  <div id="minewrap" hidden>
+   <h3>Your carols</h3>
+   <div class="cards" id="mine"></div>
   </div>
  </div>
 </main>
-
-<section class="band alt">
- <div class="in two">
-  <div>
-   <h2>Add it to the songbook</h2>
-   <p>This is your song as the songbook stores it. It updates as you edit.</p>
-   <div class="code"><pre id="entry"></pre><button type="button" id="copyb">Copy</button></div>
-   <p style="margin-top:12px"><button type="button" class="go" id="add">Add to songs.js</button></p>
-   <div id="addmsg" aria-live="polite"></div>
-  </div>
-  <div>
-   <h2>Then put it on the duck</h2>
-   <ol class="steps">
-    <li><div><p>Build every carol's files, your song included, and check them:</p>
-     <div class="cmd"><pre>python3 tools/generator/export_packs.py carols/
-python3 tools/check.py</pre><button type="button">Copy</button></div></div></li>
-    <li><div><p>Plug the duck in over USB-C and copy your song onto it:</p>
-     <div class="cmd"><pre>./install.sh <span class="sid">my-song</span></pre><button type="button">Copy</button></div></div></li>
-    <li><div><p>Press Start on the pad, then on the duck (<code>ssh microduck@192.168.42.1</code>):</p>
-     <div class="cmd"><pre>robotctl robot do <span class="sid">my-song</span>-stand</pre><button type="button">Copy</button></div></div></li>
-   </ol>
-  </div>
- </div>
-</section>
 </div>
 
 <footer class="band">
@@ -394,6 +408,7 @@ python3 tools/check.py</pre><button type="button">Copy</button></div></div></li>
 <script src="duck-voice.js"></script>
 <script src="studio.js"></script>
 <script src="songs.js"></script>
+<script src="duck-pack.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -412,7 +427,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('.cmd butto
  setTimeout(()=>b.textContent='Copy',1600)});
 
 /* ---------- overview: the carols ---------- */
-let CAROLS=[];
+let CAROLS=[],CUSTOM=[];
+const customReady=fetch('../../carols/custom.json').then(r=>r.ok?r.json():[]).catch(()=>[]).then(c=>{CUSTOM=c;return c});
 function showCarols(list){CAROLS=list;
  $('carolcards').innerHTML=list.map(([id,t])=>`<a class="card" href="#carols-${esc(id)}" style="text-decoration:none;color:inherit"><b>${esc(t)}</b><code>${esc(id)}-stand · ${esc(id)}-sit</code></a>`).join('');
  $('clist').innerHTML=list.map(([id,t])=>`<a href="#carols-${esc(id)}" role="tab" id="ct-${esc(id)}" aria-selected="false">${esc(t)}</a>`).join('');
@@ -422,7 +438,7 @@ const carolsReady=fetch('../../carols/titles.json').then(r=>r.json()).then(o=>sh
 
 /* ---------- carols tab: one carol at a time ---------- */
 /* the Isaac Sim videos start 1.0 s before the song (measured: every one, sitting and standing) */
-const VLEAD=1.0;
+let VLEAD=1.0;
 let cur=null,pose='stand',KF=[],craf=0;
 const caud=$('cvideo'),mchart=$('mchart'),songT=()=>Math.max(0,caud.currentTime-VLEAD);
 function cmd(t){return `<div class="cmd"><pre>${esc(t)}</pre><button type="button">Copy</button></div>`}
@@ -453,7 +469,10 @@ async function openCarol(id){
 }
 async function loadPose(){
  $('pstand').className=pose==='stand'?'on':'';$('psit').className=pose==='sit'?'on':'';
- const base=`../../carols/${cur}/${cur}-${pose}`;caud.src=`../../videos/${cur}-${pose}.mp4`;KF=[];drawChart();setDuck(0);
+ const base=`../../carols/${cur}/${cur}-${pose}`;await customReady;const own=CUSTOM.includes(cur);
+ VLEAD=own?0:1.0;caud.src=own?base+'.wav':`../../videos/${cur}-${pose}.mp4`;caud.poster='';
+ document.querySelector('.vcap').textContent=own?'One of your own carols: no Isaac Sim video for it yet, so this plays the sound the duck will sing.':"Rendered in Isaac Sim from Pollen's simulator, with Pollen's official policies playing this carol's files.";
+ KF=[];drawChart();setDuck(0);
  try{KF=(await (await fetch(base+'.json')).json()).keyframes||[]}catch(e){KF=[]}
  const n=KF.length?KF[KF.length-1].t:0;$('clen')&&($('clen').textContent=n?`${Math.floor(n/60)}:${String(Math.round(n%60)).padStart(2,'0')} long`:'');
  drawChart();setDuck(0)}
@@ -536,7 +555,8 @@ function chordStr(){if(!st.notes.length)return '';const cl=chordList(),sp=spans(
  const inSpan=Math.max(0,sp.findIndex(([a,z])=>L>=a-1e-6&&L<z-1e-6));
  const home=spell(key,key),fin=[key,(key+4)%12,(key+7)%12].includes(last.m%12)?home:cl[inSpan];
  segs.push([fin,last.b]);return segs.map(([c,b])=>c+':'+fmtB(b)).join(' ')}
-const slug=()=>(st.title||'my song').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'my-song';
+const slug0=()=>(st.title||'my song').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50).replace(/-$/,'')||'my-song';
+const slug=()=>{const b=slug0();return CAROLS.some(c=>c[0]===b)&&!CUSTOM.includes(b)?b+'-mine':b};
 function song(){const key=findKey();return {id:slug(),title:st.title||'My Song',bpm:st.bpm,meter:st.meter,pickup:st.pick||undefined,
  melody:st.notes.map(n=>nm(n.m,key)+':'+fmtB(n.b)).join(' '),chords:chordStr(),verses:[st.words]}}
 
@@ -609,16 +629,16 @@ function check(){
  else if(sy<n)txt=`${sy} syllables for ${n} notes. Add ${n-sy} more syllable${n-sy>1?'s':''}, or delete notes.`;
  else txt=`${sy} syllables for ${n} notes. Add ${sy-n} more note${sy-n>1?'s':''}, or split fewer words.`;
  el.className='count '+(ok?'ok':'bad');el.lastElementChild.textContent=txt;
- $('sing').disabled=!ok&&!playing&&!job;$('add').disabled=!ok;return ok}
+ $('sing').disabled=!ok&&!playing&&!job;$('save').disabled=!ok||busy;return ok}
 function entryText(){
  const s=song(),bt='`',q=x=>x.replace(/\\/g,'\\\\').replace(/'/g,"\\'"),qb=x=>x.replace(/\\/g,'\\\\').replace(/`/g,'\\`').replace(/\$\{/g,'\\${');
  return `{\n  id: '${s.id}', title: '${q(s.title)}', credit: 'Your name, ${new Date().getFullYear()}', bpm: ${s.bpm}, meter: '${s.meter}'${s.pickup?`, pickup: ${s.pickup}`:''},\n  melody: ${bt}${s.melody}${bt},\n  chords: '${s.chords}',\n  verses: [${bt}${qb(st.words.trim().replace(/\s+/g,' '))}${bt}],\n},\n`}
 function drawEntry(){$('entry').textContent=entryText();document.querySelectorAll('.sid').forEach(x=>x.textContent=slug())}
-function changed(light){save();cache=null;$('addmsg').textContent='';if(!light){drawRoll();drawChords()}check();drawEntry()}
+function changed(light){save();cache=null;if(savedAs){$('saved').hidden=true;$('msg').textContent='Changed since you saved: press Save carol to update it.'}if(!light){drawRoll();drawChords()}check();drawEntry()}
 
 /* from a recording: the converter in start.py listens to it */
 async function detect(file){
- const m=$('detmsg');m.textContent='Listening to '+file.name+'…';
+ const m=$('detmsg');m.textContent='Listening to '+file.name+'…';flow(1);savedAs=null;$('saved').hidden=true;
  try{
   const r=await fetch('/api/detect',{method:'POST',headers:{'X-Filename':encodeURIComponent(file.name).replace(/%/g,'_')},body:file});
   const j=await r.json().catch(()=>({error:'The app server did not answer. Start it with: python3 start.py'}));
@@ -628,8 +648,9 @@ async function detect(file){
   st.chords={};j.chords.forEach((c,i)=>st.chords[i]=c);st.words=j.words;
   st.title=file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
   fill();changed();
-  m.textContent=`Found ${j.notes.length} notes · ${j.bpm} beats a minute · ${j.bpb} beats a bar${j.pickup?` · ${j.pickup} before bar 1`:''} · key of ${j.key}. Now type the words over the "la"s.`;
- }catch(e){m.textContent=location.protocol==='file:'?'Open this page with python3 start.py to use recordings.':'Could not read it: '+e.message}
+  m.textContent=`Heard ${j.notes.length} notes · ${j.bpm} beats a minute · ${j.bpb} beats a bar · key of ${j.key}.`;
+  flow(2);await makeAndSave();
+ }catch(e){flow(0);m.textContent=location.protocol==='file:'?'Open this page with python3 start.py to use recordings.':'Could not read it: '+e.message}
 }
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)detect(f);e.target.value=''});
 const drop=$('drop');
@@ -637,13 +658,61 @@ const drop=$('drop');
 ['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
 drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)detect(f)});
 
-/* add to songs.js */
-$('add').addEventListener('click',async()=>{const m=$('addmsg');
- try{const r=await fetch('/api/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:entryText()})});
+/* ---- make the duck's files (as the songbook's "On your Microduck" card does) and save them ---- */
+let busy=false,savedAs=null;
+function flow(n){['f1','f2','f3'].forEach((id,i)=>$(id).className=i+1<n?'done':i+1===n?'now':'');if(n===4)['f1','f2','f3'].forEach(id=>$(id).className='done')}
+function wav32(x){const n=x.length,dv=new DataView(new ArrayBuffer(44+n*4)),w=(o,t)=>{for(let i=0;i<t.length;i++)dv.setUint8(o+i,t.charCodeAt(i))};
+ w(0,'RIFF');dv.setUint32(4,36+n*4,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,3,true);dv.setUint16(22,1,true);
+ dv.setUint32(24,SR,true);dv.setUint32(28,SR*4,true);dv.setUint16(32,4,true);dv.setUint16(34,32,true);w(36,'data');dv.setUint32(40,n*4,true);
+ for(let i=0;i<n;i++)dv.setFloat32(44+i*4,x[i],true);return dv.buffer}
+function b64(buf){const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+const renderP=p=>new Promise(res=>render(p,res));
+async function makeAndSave(){
+ if(busy)return;if(!check()){$('msg').textContent='Every note needs a syllable before it can be saved.';return}
+ busy=true;$('save').disabled=true;if(playing||job)stop();flow(2);
+ try{
+  const s=song(),id=s.id,score=ST.compileSong(s,[0],'words',0),beatS=60/s.bpm,bpb=+(s.meter.split('/')[0])||4;
+  /* the duck's own voice, alone: one singer on the tune */
+  const ss=C.cast([V.personality(SEEDS[0])]),p={score,beatS,ss,total:Math.trunc((score.beats*beatS+2)*SR)};
+  const mix=await renderP(p);
+  let peak=0;for(const v of mix)peak=Math.max(peak,Math.abs(v));if(peak>.98)for(let i=0;i<mix.length;i++)mix[i]*=.98/peak;
+  /* the beak, beat and reach on a 50 Hz clock, as duck-pack.js reads a take */
+  const line=score.parts[3],lo=Math.min(...line.map(n=>n.midi)),hi=Math.max(...line.map(n=>n.midi)),off=ss[0].onset_offset_s,frames=[],dur=mix.length/SR;
+  let k=0;
+  for(let i=0;i*0.02<=dur+1e-9;i++){const t=i*0.02,tt=t-off;while(k<line.length&&tt>=(line[k].start+line[k].beats)*beatS)k++;
+   const n=line[k];let mouth=0,reach=0;
+   if(n&&tt>=n.start*beatS){const v=C.VOWEL[n.vowel][0];mouth=(tt-n.start*beatS)/(n.beats*beatS)<.92?v:v*.2;reach=Math.min(1,Math.max(0,(n.midi-lo)/Math.max(1,hi-lo)))}
+   frames.push([+t.toFixed(4),[+mouth.toFixed(3)],[+(t/beatS).toFixed(3)],[+reach.toFixed(3)]])}
+  const meta={v:2,song:id,title:s.title,page:'songs',dur,fps:50,sr:SR,ducks:[{label:'Soprano',seed:SEEDS[0]}],bpm:[null],solo:0,fields:['t','want','beats','reach'],frames};
+  const raw=wav32(mix),files={};
+  for(const sit of [false,true]){const {keyframes:kf,lead,tail}=DuckPack.keyframes(meta,{bpm:s.bpm,beatsPerBar:bpb,sit}),nm=id+(sit?'-sit':'-stand');
+   files[nm+'.json']=JSON.stringify({keyframes:kf});files[nm+'.wav']=b64(DuckPack.wav16(raw,lead,tail))}
+  files[id+'.mid']=b64(DuckPack.midiFile(score.parts,s.bpm,s.title,s.meter).buffer);
+  flow(3);$('msg').textContent='Saving…';
+  const r=await fetch('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,title:s.title,entry:entryText(),files})});
   const j=await r.json().catch(()=>({error:'The app server did not answer. Start it with: python3 start.py'}));
   if(!r.ok||j.error)throw new Error(j.error);
-  m.className='ok';m.textContent=`Added "${st.title}" to songs.js as ${j.id}. Next: build it (step 1 on the right).`;
- }catch(e){m.className='bad';m.textContent=location.protocol==='file:'?'Open this page with python3 start.py to add songs, or copy the entry into songs.js by hand.':e.message}});
+  savedAs=id;flow(4);$('msg').textContent='';
+  if(!(window.SONGS||[]).some(x=>x.id===id))window.SONGS.push(s);else window.SONGS[window.SONGS.findIndex(x=>x.id===id)]=s;
+  CUSTOM.includes(id)||CUSTOM.push(id);
+  const t=await (await fetch('../../carols/titles.json')).json();showCarols(Object.entries(t));cur=null;
+  $('saved').hidden=false;
+  $('saved').innerHTML=`<p><b>Saved "${esc(s.title)}" as a carol.</b> ${j.ok?'Its files passed the robot checks.':'Check: '+esc(j.checks.join('; '))}</p>
+   <p><a href="#carols-${esc(id)}">Open it in the Carols tab</a> to hear it and see how to run it. To put it on your duck, plug it in with USB-C and run:</p>
+   <div class="cmd"><pre>./install.sh ${esc(id)}</pre><button type="button">Copy</button></div>`;
+  $('detmsg').textContent='';drawMine();
+ }catch(e){flow(0);$('msg').textContent=location.protocol==='file:'?'Open this page with python3 start.py to save carols.':'Could not save it: '+e.message}
+ finally{busy=false;$('prog').style.width='0';check()}
+}
+$('save').addEventListener('click',makeAndSave);
+function drawMine(){const list=CAROLS.filter(c=>CUSTOM.includes(c[0]));$('minewrap').hidden=!list.length;
+ $('mine').innerHTML=list.map(([id,t])=>`<div class="card mine"><a href="#carols-${esc(id)}">${esc(t)}</a><button type="button" data-rm="${esc(id)}">Remove</button></div>`).join('')}
+$('mine').addEventListener('click',async e=>{const b=e.target.closest('[data-rm]');if(!b)return;
+ if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Remove it?';setTimeout(()=>{b.dataset.c='';b.textContent='Remove'},3000);return}
+ const id=b.dataset.rm,r=await fetch('/api/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+ if(r.ok){CUSTOM=CUSTOM.filter(c=>c!==id);if(savedAs===id){savedAs=null;$('saved').hidden=true}
+  const t=await (await fetch('../../carols/titles.json')).json();showCarols(Object.entries(t));cur=null;drawMine()}});
+Promise.all([customReady,carolsReady]).then(drawMine);
 
 /* singing: the Microduck chorale, rendered in slices */
 let cache=null,job=null,src=null,playing=false,t0=0,perf=null,raf=0;
@@ -660,7 +729,7 @@ function render(p,done){
    if(r.done){for(let i=0;i<p.total;i++)mix[i]+=out[i];gen=null;si++;
     if(si>=p.ss.length){const g=1/Math.sqrt(p.ss.length);for(let i=0;i<p.total;i++)mix[i]*=g;C.reverb(mix,.22);C.normalise(mix,-3);job=null;$('prog').style.width='100%';done(mix);return}}
    else $('prog').style.width=((si+r.value/p.total)/p.ss.length*100).toFixed(1)+'%'}
-  $('msg').textContent='Warming up the ducks… '+Math.round(parseFloat($('prog').style.width)||0)+'%';setTimeout(tick,0)};
+  $('msg').textContent=(busy?'Making the duck\'s files… ':'Warming up the ducks… ')+Math.round(parseFloat($('prog').style.width)||0)+'%';setTimeout(tick,0)};
  tick()}
 function play(p,mix){const c=ac(),buf=c.createBuffer(1,mix.length,SR);buf.getChannelData(0).set(mix);
  src=c.createBufferSource();src.buffer=buf;src.connect(c.destination);t0=c.currentTime+.06;src.start(t0);src.onended=()=>{if(playing)stop()};
@@ -672,7 +741,7 @@ function loop(){if(!playing)return;const t=actx.currentTime-t0,p=perf,b=t/p.beat
  let acc=0,idx=-1;st.notes.forEach((x,i)=>{if(b>=acc&&b<acc+x.b)idx=i;acc+=x.b});if(idx!==playIdx){playIdx=idx;drawRoll()}
  raf=requestAnimationFrame(loop)}
 function stop(){if(job){job.cancel=true;job=null}try{src&&src.stop()}catch(e){}src=null;playing=false;cancelAnimationFrame(raf);
- setMouth(.15);head.removeAttribute('transform');$('lyricnow').textContent='';playIdx=-1;drawRoll();$('sing').textContent='Sing';$('sing').className='go';$('msg').textContent='';check()}
+ setMouth(.15);head.removeAttribute('transform');$('lyricnow').textContent='';playIdx=-1;drawRoll();$('sing').textContent='Listen';$('sing').className='';$('msg').textContent='';check()}
 $('sing').addEventListener('click',()=>{ac();if(playing||job){stop();return}
  let p;try{p=build()}catch(e){$('msg').textContent='That did not work: '+e.message;return}
  if(cache&&cache.key===p.key){play(p,cache.mix);return}
