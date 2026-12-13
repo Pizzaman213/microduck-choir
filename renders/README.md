@@ -94,7 +94,7 @@ policy did in Pollen's simulator.
 
 ## Dancing on a real duck
 
-The dances are on the `happy-dance` branch: `dances/`, `install.sh` and `docs/robot.md` §5.
+The dances are on the [`main` branch](https://github.com/Pizzaman213/microduck-choir/tree/main#the-dances): `dances/`, `install.sh` and `docs/robot.md` §5. Its README also has a chart of how each dance is laid out.
 
 ```sh
 ./install.sh duck-dubstep                # or jingle-bells-dance; copies dance.py, the JSON and the WAV to ~/dances on the duck
