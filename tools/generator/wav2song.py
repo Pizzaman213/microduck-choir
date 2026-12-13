@@ -73,7 +73,7 @@ def load(path):
     p = pathlib.Path(path)
     if p.suffix.lower() != '.wav':
         if not shutil.which('ffmpeg'):
-            sys.exit(f'{p.name}: not a WAV, and ffmpeg is not installed to convert it')
+            raise ValueError(f'{p.name}: not a WAV, and ffmpeg is not installed to convert it')
         with tempfile.TemporaryDirectory() as d:
             out = pathlib.Path(d) / 'in.wav'
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(p), '-ac', '1', '-ar', str(SR), str(out)], check=True)
@@ -293,7 +293,7 @@ def detect(x, bpm=None):
     hz, rms = track(x)
     raw = find_notes(hz, rms)
     if len(raw) < 2:
-        sys.exit('No tune found. Record one voice or one instrument, with each note clearly sung or played.')
+        raise ValueError('No tune found. Record one voice or one instrument, with each note clearly sung or played.')
     bpm = bpm or find_tempo(raw)
     q = quantize(raw, bpm)
     bpb, pick = find_meter(q)
@@ -335,9 +335,17 @@ def add_to_songs(sid, text):
     p = HERE / 'songs.js'
     s = p.read_text()
     if re.search(rf"id:\s*'{re.escape(sid)}'", s):
-        sys.exit(f"songs.js already has a song with id '{sid}': pick another --title")
+        raise ValueError(f"songs.js already has a song with id '{sid}': pick another title")
     end = s.rindex('];')
     p.write_text(s[:end] + text + s[end:])
+
+
+def analyze(path, bpm=None):
+    """Everything the song maker page needs, as plain data."""
+    q, bpm, bpb, pick, key = detect(load(path), bpm)
+    return {'notes': [{'m': int(n['m']), 'b': float(n['d'])} for n in q], 'bpm': int(bpm), 'bpb': int(bpb),
+            'pickup': float(pick), 'key': spell(key, key), 'chords': find_chords(q, key, bpb, pick),
+            'words': words_for(q, bpb, pick, None)}
 
 
 def main():
@@ -350,7 +358,10 @@ def main():
     ap.add_argument('--add', action='store_true', help='add the entry to the end of songs.js')
     a = ap.parse_args()
 
-    q, bpm, bpb, pick, key = detect(load(a.audio), a.bpm)
+    try:
+        q, bpm, bpb, pick, key = detect(load(a.audio), a.bpm)
+    except ValueError as e:
+        sys.exit(str(e))
     title = a.title or pathlib.Path(a.audio).stem.replace('_', ' ').replace('-', ' ').title()
     words = words_for(q, bpb, pick, a.words)
     sid, text = entry(q, bpm, bpb, pick, key, title, words, a.credit or 'Recorded tune')
@@ -363,7 +374,10 @@ def main():
               f"fix --words, or edit the melody.", file=sys.stderr)
     print(text, end='')
     if a.add:
-        add_to_songs(sid, text)
+        try:
+            add_to_songs(sid, text)
+        except ValueError as e:
+            sys.exit(str(e))
         print(f"Added '{sid}' to {HERE / 'songs.js'}. Next: python3 tools/generator/export_packs.py carols/",
               file=sys.stderr)
 

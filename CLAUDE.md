@@ -6,6 +6,8 @@ and music video they came from are on the `isaac-studio` branch; never merge bet
 - `carols/<id>/`: the shipped files. `<id>-sit.json/.wav` and `<id>-stand.json/.wav` are robotd emotions
   (Pollen's format, `robotd/src/emotion.rs`); `<id>.mid` is a 4-part piece for Pollen's duck chorale.
   `order.json` and `titles.json` list them. Don't edit these by hand: rebuild them.
+- `start.py`: the app (`python3 start.py`): serves `tools/generator/app.html` (tabs: Overview, Custom song) on
+  127.0.0.1, with `/api/detect` (a recording through `wav2song.analyze`) and `/api/add` (an entry into `songs.js`).
 - `install.sh`: copies carols to a duck (duckctl, or ssh/scp to microduck@192.168.42.1) and restarts robotd.
 - `docs/robot.md`: the user guide. Keep it in step with Pollen's `docs/robot/cheatsheet.md` and `duckctl.md`.
 - `tools/generator/`: `carols.html` (the songbook page: synthesis, the beak curve, `window.__take`,

@@ -14,7 +14,25 @@ sitting or standing. Two or more ducks can sing them together in four parts.
 *Four of the carols, sung standing, in Pollen's simulator with its official walking policy (rendered in
 Isaac Sim). Every carol has a sitting version too, and the duck can also [dance](#the-dances).*
 
-## Quick start (one duck, over USB-C)
+## Quick start
+
+```bash
+git clone https://github.com/Pizzaman213/microduck-choir && cd microduck-choir
+pip install numpy          # only for turning recordings into songs
+python3 start.py           # opens http://localhost:8000 in your browser
+```
+
+The app has two tabs:
+
+- **Overview:** the carols and dances, how they work, and the three commands that put them on your duck.
+- **Custom song:** make your own. Drop in a recording of the tune (sing it on "la", hum, whistle, or play one
+  instrument) and the notes, speed, bars and chords are filled in for you. Type the words, press **Sing** to
+  hear the duck sing it with its beak moving, then **Add to songs.js**. The tab shows the commands that build
+  the song and put it on the duck.
+
+Everything runs on your computer. Stop the app with Ctrl+C.
+
+## On the duck (USB-C)
 
 ```bash
 git clone https://github.com/Pizzaman213/microduck-choir && cd microduck-choir
