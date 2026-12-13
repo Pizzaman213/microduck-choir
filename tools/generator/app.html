@@ -83,7 +83,9 @@ nav.tabs a:focus-visible{outline:3px solid #fff}
 .chead h2{color:#fff}
 .facts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
 .facts span{background:#2e333a;border-radius:8px;padding:4px 10px;font-size:14px;color:#dfe3e8}
-.pose{display:flex;gap:6px}
+.chtop{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.facts{margin-bottom:0}
+.pose{display:flex;gap:6px;flex:none}
 .pose button{background:#2e333a;border-color:#2e333a;color:#fff}
 .pose button.on{background:var(--yel);border-color:var(--yel);color:var(--yelink)}
 .csec{margin-top:26px}
@@ -241,10 +243,12 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
   <nav class="clist" id="clist" role="tablist" aria-label="Carols" aria-orientation="vertical"></nav>
   <div id="carol" role="tabpanel" aria-live="polite">
    <div class="chead">
-    <div>
-     <h2 id="ctitle"></h2>
-     <p id="ccredit"></p>
-     <div class="facts" id="cfacts"></div>
+    <div class="chtop">
+     <div>
+      <h2 id="ctitle"></h2>
+      <p id="ccredit"></p>
+      <div class="facts" id="cfacts"></div>
+     </div>
      <div class="pose" role="group" aria-label="Standing or sitting"><button type="button" id="pstand" class="on">Standing</button><button type="button" id="psit">Sitting</button></div>
     </div>
     <video id="cvideo" controls playsinline preload="metadata"></video>
