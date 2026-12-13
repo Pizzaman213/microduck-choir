@@ -164,6 +164,81 @@ pip install playwright numpy && python3 -m playwright install chromium
 python3 tools/generator/export_packs.py carols/
 ```
 
+## Add a new song
+
+Every song is one entry in the `SONGS` list in `tools/generator/songs.js`. Add yours there, then rebuild:
+`export_packs.py` makes its sit and stand packs and its choir MIDI, and adds it to `order.json` and
+`titles.json`.
+
+1. **Add an entry** to `SONGS` in `tools/generator/songs.js`. Its place in the list is its place in the
+   songbook and in `./install.sh all`.
+
+   ```js
+   {
+     id: 'my-song', title: 'My Song', credit: 'Composer, year', bpm: 100, meter: '4/4',
+     melody: `C4:1 D4:1 E4:2 E4:1 D4:1 C4:2`,
+     chords: 'C:4 G7:2 C:2',
+     verses: [`Hel- lo there, / lit- tle duck.`],
+   },
+   ```
+
+   | Field | What it holds |
+   |---|---|
+   | `id` | The folder and file name: lowercase with dashes (`carols/my-song/my-song-stand.json`). |
+   | `title`, `credit` | Shown on the songbook page and in `titles.json`. |
+   | `bpm`, `meter` | The tempo and time signature (`'4/4'`, `'3/4'`, `'6/8'`). In 6/8 a beat is an eighth note, so a bar is 6 beats and `bpm` counts eighths. |
+   | `pickup` | Optional: how many beats come before the first full bar. |
+   | `melody` | `pitch:beats` pairs, such as `G4:1.5`. Any key works: the page fits it to the ducks' range. |
+   | `chords` | `chord:beats` pairs with the same total beats as the melody. A chord is a root (`C`, `F#`, `Bb`) plus nothing, `m`, `7`, `m7`, `maj7`, `dim` or `sus4`, with an optional bass note (`C/E`). The four choir parts are made from these. |
+   | `verses` | A list with one string for each verse. Each verse has one syllable for each melody note. |
+
+   How to write the words in a verse:
+
+   - `Si- lent`: a trailing `-` joins a syllable to the next one.
+   - `one= horse`: a trailing `=` joins them and prints a hyphen.
+   - `~`: holds the last syllable over the next note.
+   - `/`: starts a new printed line.
+   - `word|ee`: makes the beak shape a word with the vowel you give.
+
+2. **Listen to it** in the songbook page. Check that each syllable lands on its note and that the chords
+   sound right:
+
+   ```bash
+   python3 -m http.server -d tools/generator 8000     # then http://localhost:8000/carols.html
+   ```
+
+3. **Rebuild and check.** Both checks must pass:
+
+   ```bash
+   python3 tools/generator/export_packs.py carols/
+   python3 tools/check.py
+   python3 tools/sim/synccheck.py carols/
+   ```
+
+4. **Try it in the simulator** (see [above](#try-them-in-pollens-simulator-first)). Both health lines must
+   say `0 missed`, and no `fell` line may appear:
+
+   ```bash
+   tools/sim/run_all.sh carols/my-song out/
+   ```
+
+5. **Put it on the duck:** `./install.sh my-song`, press Start, then `robotctl robot do my-song-stand`.
+6. Add a row for it to the table in [The carols](#the-carols).
+
+Use only songs in the public domain, or songs you have the rights to: the packs carry the melody and the
+words.
+
+## To do
+
+- [ ] **Try everything on a real Microduck.** So far the carols and the dances have run only in Pollen's
+  simulator. At home, with the duck:
+  - [ ] Install the carols over USB-C with `./install.sh all`.
+  - [ ] Play one stand carol and one sit carol. Does the beak keep time with the voice? After a sit carol,
+        does the duck stand up again when you press A?
+  - [ ] Play `jingle-bells-dance` and then `duck-dubstep` on a metre of clear, flat floor. Does the duck stay
+        up? Does it finish facing the front, near where it started?
+  - [ ] Write down anything that is different from the simulator, and fix it here.
+
 ## Credits
 
 The carols and their words are in the public domain; the melodies were written down for this project
