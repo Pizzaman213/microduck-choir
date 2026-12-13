@@ -15,7 +15,7 @@ sending, robotd's deadman stops the walk within half a second. Python 3 standard
 import argparse, bisect, json, math, os, signal, socket, subprocess, sys, threading, time
 
 HZ, RAMP = 50, 0.25                                # ticks a second; seconds to speed up and slow down a step
-CH = ("neck", "head_pitch", "head_yaw", "head_roll", "body_pitch", "body_z", "mouth")
+CH = ("neck", "head_pitch", "head_yaw", "head_roll", "body_pitch", "body_z", "mouth", "groove")
 API_VERSION = 77                                   # duck-ipc-proto's API_VERSION this was written against
 
 
@@ -169,6 +169,7 @@ def main():
     end, beat = ts[-1], 60.0 / d["bpm"]
     g = d.get("groove") or {"bounce": 0, "sway": d.get("sway", 0.0), "nod": 0, "pump": 0, "tilt": 0, "look": 0}
     sing = (d["lead"], max(k["t"] for k in keys if k.get("mouth", 0) > 0.05))
+    has_level = any("groove" in k for k in keys[:5])
     wav = os.path.join(os.path.dirname(os.path.abspath(a.dance)), d["wav"])
 
     r = Robot(a.socket)
@@ -219,14 +220,18 @@ def main():
                     r._send({"jsonrpc": "2.0", "id": r.id, "method": "robot.do",
                              "params": {"skill": moves[cur]["skill"]}})
             r.notify("robot.move", {"vx": vx, "vy": vy, "vyaw": vyaw})
-            on = min(1.0, max(0.0, t - sing[0]), max(0.0, sing[1] - t))   # in over the first second, out at the end
+            if has_level:                          # the dance sets the groove's strength itself, section by section
+                on = v["groove"]
+            else:                                  # in over the first second, out at the end
+                on = min(1.0, max(0.0, t - sing[0]), max(0.0, sing[1] - t))
             head, pose = groove(g, t - d["lead"], beat, on)
             if walking:                            # robotd zeroes the walk while a body pose is held
                 if last is not True:
                     r.notify("robot.pose", {"z": 0.0, "roll": 0.0, "pitch": 0.0, "active": False})
             else:                                  # on the spot: bounce, lean, nod
-                r.notify("robot.pose", {"z": max(-0.025, pose["z"] + v["body_z"]), "roll": pose["roll"],
-                                        "pitch": pose["pitch"] + v["body_pitch"], "active": True})
+                r.notify("robot.pose", {"z": max(-0.025, min(0.01, pose["z"] + v["body_z"])),
+                                        "roll": max(-0.26, min(0.26, pose["roll"])),
+                                        "pitch": max(-0.26, min(0.26, pose["pitch"] + v["body_pitch"])), "active": True})
             last = walking
             r.notify("robot.head", {"neck_pitch": v["neck"] + head["neck"],
                                     "head_pitch": v["head_pitch"] + head["head_pitch"],
