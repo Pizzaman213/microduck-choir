@@ -49,20 +49,84 @@ The emotions are Pollen's emotion format (`robotd/src/emotion.rs`) and stay insi
 limits: head roll under 17°, periodic moves at or under 1.6 Hz, body height within 1 cm. They move the
 duck only through its own standing policy and safety.
 
-## The happy dance
+## The dances
 
-`dances/jingle-bells-dance/` is Jingle Bells with real steps: grooves, slides, a step forward and
-back and a full turn, between the lines. A robotd emotion cannot take steps, so `dances/dance.py` plays it
-on the duck as a client, like the pad. Press Start, then:
+Two dances where the duck takes real steps while it sings: it walks, kicks, spins and grooves to the music.
+A robotd emotion can't take steps, so `dances/dance.py` plays each dance on the duck as a client, like the
+pad does. Press Start, then:
 
 ```bash
-./install.sh jingle-bells-dance
+./install.sh jingle-bells-dance          # or duck-dubstep
 ssh microduck@192.168.42.1 python3 dances/dance.py dances/jingle-bells-dance.json
 ```
 
-See [docs/robot.md](docs/robot.md#5-the-happy-dance-jingle-bells-with-real-steps). Try it in the simulator
-with `tools/sim/dance_sim.sh dances/jingle-bells-dance/jingle-bells-dance.json out/`. Rebuild it with
-`python3 tools/generator/make_dance.py`.
+Give it about a metre of clear, flat floor. Both dances have been tested in Pollen's simulator, not yet on a
+real duck.
+
+### Jingle Bells (happy dance)
+
+[![Jingle Bells dance](dances/jingle-bells-dance/jingle-bells-dance.gif)](https://github.com/Pizzaman213/microduck-choir/blob/isaac-studio/renders/dances/jingle-bells-dance.mp4)
+
+**[Full video with sound (75 s)](https://github.com/Pizzaman213/microduck-choir/blob/isaac-studio/renders/dances/jingle-bells-dance.mp4)**, rendered in Isaac Sim from Pollen's
+simulator.
+
+![How the Jingle Bells dance is laid out](dances/jingle-bells-dance/jingle-bells-dance.svg)
+
+The carol is sung standing, with a figure between the lines: groove, kick left, kick right, step forward,
+spin a full turn, step back. The spins alternate left and right. Near the end the duck slides left and
+right, then turns to face the front and bows.
+
+### Duck dubstep
+
+[![Duck dubstep](dances/duck-dubstep/duck-dubstep.gif)](https://github.com/Pizzaman213/microduck-choir/blob/isaac-studio/renders/dances/duck-dubstep.mp4)
+
+**[Full video with sound (64 s)](https://github.com/Pizzaman213/microduck-choir/blob/isaac-studio/renders/dances/duck-dubstep.mp4)**
+
+![How Duck dubstep is laid out](dances/duck-dubstep/duck-dubstep.svg)
+
+This is the duck studio's Duck dubstep at 140 bpm, danced in half time. The song's sections choose the moves:
+
+- **Intro:** a gentle groove.
+- **Build:** a step forward and back. Then the duck sinks lower and lifts its beak as the riser climbs, and
+  freezes, head down, in the gap before the drop.
+- **Drop:** it snaps its head up as the drop lands, then kick, kick, step, a full spin, step back, kick, kick,
+  grooving at full strength. The second drop spins the other way.
+- **Breakdown:** turns back to the front and sways.
+- **Outro:** faces the front, then bows.
+
+The beak follows the wobble bass and the quacks.
+
+### Reading the charts
+
+- **Song:** the parts of the song.
+- **Moves:** what the legs do, one block per move. A narrow block shows the first letter of its move: G for
+  groove, K for kick, B for step back, S for slide, F for face front.
+- **Groove:** how hard the duck bounces its knees, sways and pumps its head. Duck dubstep only; Jingle Bells
+  grooves evenly while it sings.
+- **Beak:** how far the beak opens, following the words or the bass.
+
+### How a dance works
+
+- **A dance file** (`dances/<id>/<id>.json`) holds keyframes at 25 a second (beak, head, body height and
+  pitch, groove strength) and a list of timed moves. Each move is a walking speed (forward, sideways,
+  turning) or one of the robot's own skills (`kick_left`, `kick_right`).
+- **`dance.py`** sends these to robotd 50 times a second:
+  - walking speeds through `robot.move`, each one blending from the last over a quarter of a second;
+  - kicks through `robot.do`;
+  - the head and beak through `robot.head` and `robot.mouth`, with the beat's bounce, sway and head pump on
+    top.
+- **Spins use the duck's heading.** The walking policy turns a different amount on every floor, so a timed
+  turn can stop short. Instead the duck turns until its own heading says it is facing the way it started. A
+  "face front" move fixes any drift before the bow.
+- **Sound:** robotd only plays its own sound bank, so `dance.py` plays the song with `aplay`.
+- **Safety:** every value stays inside the ranges the walking policy was trained on. If `dance.py` stops,
+  robotd's deadman halts the walk within half a second.
+
+See [docs/robot.md](docs/robot.md#5-the-happy-dance-jingle-bells-with-real-steps) for more. Try a dance in the
+simulator with `tools/sim/dance_sim.sh dances/<id>/<id>.json out/`. Rebuild them with
+`python3 tools/generator/make_dance.py` (Jingle Bells) and `python3 tools/generator/make_dubstep.py TAKE_DIR`
+(Duck dubstep, from a take recorded in the duck studio). Redraw a chart with
+`python3 tools/generator/dance_chart.py dances/<id>/<id>.json`.
 
 ## Try them in Pollen's simulator first
 
