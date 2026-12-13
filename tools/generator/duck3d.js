@@ -104,7 +104,7 @@ void main(){
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
-      const tgt = [0.01, 0, posture === 'SIT' ? 0.1 : 0.14], d = 0.62;
+      const tgt = [0.01, 0, posture === 'SIT' ? 0.1 : 0.14], d = (opts.dist || 0.62) * Math.max(1, 0.9 * canvas.clientHeight / canvas.clientWidth);
       const eye = [tgt[0] + d*Math.cos(pitch)*Math.cos(yaw), tgt[1] + d*Math.cos(pitch)*Math.sin(yaw), tgt[2] + d*Math.sin(pitch)];
       gl.uniformMatrix4fv(U('P'), false, persp(0.6, w / h, 0.02, 5));
       gl.uniformMatrix4fv(U('V'), false, lookAt(eye, tgt, [0, 0, 1]));
