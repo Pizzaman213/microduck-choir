@@ -107,6 +107,11 @@ nav.tabs a:focus-visible{outline:3px solid #fff}
 #detmsg{font-size:15px;color:#e9ecef;min-height:1.5em}
 .stage{display:grid;justify-items:center}
 #duck{width:min(100%,260px)}
+#duck3d{width:min(100%,300px);height:330px;display:block}
+.d3wrap{position:relative;width:100%}
+#c3d{width:100%;aspect-ratio:16/9;border-radius:12px;display:block;background:radial-gradient(ellipse at 50% 85%,#3a404a,#1d2026 70%)}
+.d3note{position:absolute;left:12px;bottom:10px;font-size:13px;color:#aab1bb;pointer-events:none}
+.chead video.audio{aspect-ratio:auto;height:54px;background:transparent}
 .stage figcaption{color:#aab1bb;font-size:14px;text-align:center;min-height:1.5em}
 @media(max-width:860px){.top .in{grid-template-columns:minmax(0,1fr)}.stage{display:none}}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
@@ -267,6 +272,7 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
      </div>
      <div class="pose" role="group" aria-label="Standing or sitting"><button type="button" id="pstand" class="on">Standing</button><button type="button" id="psit">Sitting</button></div>
     </div>
+    <div class="d3wrap" id="c3wrap" hidden><canvas id="c3d" role="img" aria-label="Pollen's Microduck robot in 3D, moving its head and beak as this carol's files say. Drag to turn it."></canvas><span class="d3note">Pollen's Microduck model · drag to turn</span></div>
     <video id="cvideo" controls playsinline preload="metadata"></video>
     <div class="facts" id="cfacts"></div>
     <p class="vcap">Rendered in Isaac Sim from Pollen's simulator, with Pollen's official policies playing this carol's files.</p>
@@ -312,6 +318,7 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
    <div id="detmsg" class="say" aria-live="polite"></div>
   </div>
   <figure class="stage" style="margin:0">
+   <canvas id="duck3d" role="img" aria-label="Pollen's Microduck robot, in 3D: its beak moves as it sings. Drag to turn it." hidden></canvas>
    <svg id="duck" viewBox="0 0 220 230" role="img" aria-label="A Microduck robot whose beak opens as it sings">
     <ellipse cx="110" cy="220" rx="70" ry="7" fill="#000" opacity=".3"/>
     <rect x="72" y="150" width="22" height="52" rx="7" fill="#3a3f47"/><rect x="126" y="150" width="22" height="52" rx="7" fill="#3a3f47"/>
@@ -401,7 +408,7 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
 
 <footer class="band">
  <div class="in">
-  <p>A community project for <a href="https://github.com/pollen-robotics/microduck">Pollen Robotics' Microduck</a>, not made by Pollen Robotics. The voice is Pollen's <code>sounds</code> crate and chorale (Apache-2.0), translated to JavaScript. Everything runs on this computer.</p>
+  <p>A community project for <a href="https://github.com/pollen-robotics/microduck">Pollen Robotics' Microduck</a>, not made by Pollen Robotics. The voice is Pollen's <code>sounds</code> crate and chorale (Apache-2.0), translated to JavaScript. The 3D duck is <a href="https://github.com/pollen-robotics/microduck_rl">Pollen's Microduck model</a>, simplified (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>). Everything runs on this computer.</p>
  </div>
 </footer>
 
@@ -409,6 +416,7 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
 <script src="studio.js"></script>
 <script src="songs.js"></script>
 <script src="duck-pack.js"></script>
+<script src="duck3d.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -471,7 +479,8 @@ async function loadPose(){
  $('pstand').className=pose==='stand'?'on':'';$('psit').className=pose==='sit'?'on':'';
  const base=`../../carols/${cur}/${cur}-${pose}`;await customReady;const own=CUSTOM.includes(cur);
  VLEAD=own?0:1.0;caud.src=own?base+'.wav':`../../videos/${cur}-${pose}.mp4`;caud.poster='';
- document.querySelector('.vcap').textContent=own?'One of your own carols: no Isaac Sim video for it yet, so this plays the sound the duck will sing.':"Rendered in Isaac Sim from Pollen's simulator, with Pollen's official policies playing this carol's files.";
+ caud.classList.toggle('audio',own);$('c3wrap').hidden=!own;if(own)c3d().then(d=>d&&d.pose(pose).at([],0));
+ document.querySelector('.vcap').textContent=own?"One of your own carols: no Isaac Sim video for it yet, so Pollen's 3D Microduck moves its head and beak as this carol's files tell the real duck to, while the duck's song plays.":"Rendered in Isaac Sim from Pollen's simulator, with Pollen's official policies playing this carol's files.";
  KF=[];drawChart();setDuck(0);
  try{KF=(await (await fetch(base+'.json')).json()).keyframes||[]}catch(e){KF=[]}
  const n=KF.length?KF[KF.length-1].t:0;$('clen')&&($('clen').textContent=n?`${Math.floor(n/60)}:${String(Math.round(n%60)).padStart(2,'0')} long`:'');
@@ -481,7 +490,8 @@ $('psit').addEventListener('click',()=>{if(pose!=='sit'){pose='sit';loadPose()}}
 function at(t){if(!KF.length)return null;let lo=0,hi=KF.length-1;if(t<=KF[0].t)return KF[0];if(t>=KF[hi].t)return KF[hi];
  while(hi-lo>1){const m=(lo+hi)>>1;if(KF[m].t<=t)lo=m;else hi=m}
  const a=KF[lo],b=KF[hi],u=(t-a.t)/(b.t-a.t),o={};for(const k in a)o[k]=k==='mouth'?a[k]:a[k]+(b[k]-a[k])*u;return o}
-function setDuck(t){const ph=$('phead');if(ph&&KF.length){const W=+mchart.dataset.w,x=40+(W-50)*Math.min(1,t/KF[KF.length-1].t);ph.setAttribute('x1',x);ph.setAttribute('x2',x)}}
+let C3=null;const c3d=()=>C3||(C3=Duck3D.create($('c3d')).catch(()=>{$('c3wrap').hidden=true;return null}));
+function setDuck(t){if(C3&&!$('c3wrap').hidden)C3.then(d=>d&&d.at(KF,t));const ph=$('phead');if(ph&&KF.length){const W=+mchart.dataset.w,x=40+(W-50)*Math.min(1,t/KF[KF.length-1].t);ph.setAttribute('x1',x);ph.setAttribute('x2',x)}}
 function drawChart(){
  const W=Math.max(320,mchart.parentNode.clientWidth),L=40,R=10,bh=70,H=bh*2+44;mchart.dataset.w=W;
  let s='';const end=KF.length?KF[KF.length-1].t:1,x=t=>L+(W-L-R)*t/end;
@@ -718,6 +728,8 @@ Promise.all([customReady,carolsReady]).then(drawMine);
 let cache=null,job=null,src=null,playing=false,t0=0,perf=null,raf=0;
 const jaw=$('jaw'),head=$('head');
 const setMouth=o=>jaw.setAttribute('transform',`translate(0 ${(o*16).toFixed(1)})`);
+let D3=null;$('duck3d').hidden=false;
+Duck3D.create($('duck3d')).then(d=>{D3=d;$('duck').style.display='none'}).catch(()=>{$('duck3d').hidden=true});
 function build(){const s=song(),score=ST.compileSong(s,[0],'words',0),beatS=60/s.bpm,ss=C.cast(SEEDS.slice(0,st.n).map(V.personality));
  return {score,beatS,ss,total:Math.trunc((score.beats*beatS+2)*SR),key:JSON.stringify([s.melody,s.chords,st.words,s.bpm,st.n])}}
 function render(p,done){
@@ -737,11 +749,11 @@ function play(p,mix){const c=ac(),buf=c.createBuffer(1,mix.length,SR);buf.getCha
 function loop(){if(!playing)return;const t=actx.currentTime-t0,p=perf,b=t/p.beatS;
  let open=0,word='';const n=p.score.parts[3].find(n=>b>=n.start&&b<n.start+n.beats);
  if(n){const v=C.VOWEL[n.vowel][0];open=(b-n.start)/n.beats<.92?v:v*.2;const w=p.score.words[n.syl];if(w)word=w.text}
- setMouth(open);head.setAttribute('transform',`rotate(${(Math.sin(b*Math.PI)*3).toFixed(2)} 110 82)`);$('lyricnow').textContent=word.trim();
+ setMouth(open);D3&&D3.set({mouth:open,head_roll:Math.sin(b*Math.PI)*.07,head_yaw:Math.sin(b*Math.PI/4)*.15,head_pitch:-.06*open});head.setAttribute('transform',`rotate(${(Math.sin(b*Math.PI)*3).toFixed(2)} 110 82)`);$('lyricnow').textContent=word.trim();
  let acc=0,idx=-1;st.notes.forEach((x,i)=>{if(b>=acc&&b<acc+x.b)idx=i;acc+=x.b});if(idx!==playIdx){playIdx=idx;drawRoll()}
  raf=requestAnimationFrame(loop)}
 function stop(){if(job){job.cancel=true;job=null}try{src&&src.stop()}catch(e){}src=null;playing=false;cancelAnimationFrame(raf);
- setMouth(.15);head.removeAttribute('transform');$('lyricnow').textContent='';playIdx=-1;drawRoll();$('sing').textContent='Listen';$('sing').className='';$('msg').textContent='';check()}
+ setMouth(.15);D3&&D3.set({});head.removeAttribute('transform');$('lyricnow').textContent='';playIdx=-1;drawRoll();$('sing').textContent='Listen';$('sing').className='';$('msg').textContent='';check()}
 $('sing').addEventListener('click',()=>{ac();if(playing||job){stop();return}
  let p;try{p=build()}catch(e){$('msg').textContent='That did not work: '+e.message;return}
  if(cache&&cache.key===p.key){play(p,cache.mix);return}
