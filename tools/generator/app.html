@@ -126,9 +126,6 @@ nav.tabs a:focus-visible{outline:3px solid #fff}
 .d3wrap{position:relative;width:100%}
 #c3d{width:100%;aspect-ratio:16/9;border-radius:12px;display:block;background:linear-gradient(180deg,#e6e8ea 0%,#cfd2d5 60%,#c2c5c8 100%)}
 .d3note{position:absolute;left:12px;bottom:10px;font-size:12px;color:#fff;background:rgba(20,22,26,.72);padding:3px 8px;border-radius:4px;pointer-events:none}
-.simbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:15px;color:#c4c9d1}
-.simbar button{background:var(--yel);border-color:var(--yel);color:var(--yelink)}
-.simbar button[hidden]{display:none}
 .chead video.audio{aspect-ratio:auto;height:54px;background:transparent}
 .stage figcaption{color:#aab1bb;font-size:14px;text-align:center;min-height:1.5em}
 @media(max-width:860px){.top .in{grid-template-columns:minmax(0,1fr)}.stage{display:none}}
@@ -291,7 +288,6 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
      <div class="pose" role="group" aria-label="Standing or sitting"><button type="button" id="pstand" class="on">Standing</button><button type="button" id="psit">Sitting</button></div>
     </div>
     <div class="d3wrap" id="c3wrap" hidden><canvas id="c3d" role="img" aria-label="Pollen's Microduck robot in 3D, moving its head and beak as this carol's files say. Drag to turn it."></canvas><span class="d3note" id="c3note">Pollen's Microduck model · drag to turn</span></div>
-    <div class="simbar" id="simbar" hidden><span id="simmsg"></span><button type="button" id="simgo">Run it on Pollen's simulator</button></div>
     <video id="cvideo" controls playsinline preload="metadata"></video>
     <div class="facts" id="cfacts"></div>
     <p class="vcap">Rendered in Isaac Sim from Pollen's simulator, with Pollen's official policies playing this carol's files.</p>
@@ -384,7 +380,7 @@ ssh microduck@192.168.42.1 python3 dances/dance.py dances/duck-dubstep.json</pre
      <div class="count" id="count" aria-live="polite"><span class="dot"></span><span></span></div>
     </div>
     <div class="tips">
-     <p><b>Leave the "la"s, or type your words over them.</b> Then press Save carol again.</p>
+     <p><b>The words are heard in your recording</b> when it has some; otherwise each note gets "la". Fix them or type your own, then press Save carol again.</p>
      <p><code>Twin- kle</code> A dash joins a syllable to the next, so "Twinkle" uses two notes.</p>
      <p><code>~</code> Holds the last syllable over the next note. <code>/</code> Starts a new line.</p>
     </div>
@@ -504,7 +500,7 @@ async function loadPose(){
  $('pstand').className=pose==='stand'?'on':'';$('psit').className=pose==='sit'?'on':'';
  const base=`../../carols/${cur}/${cur}-${pose}`;await customReady;const own=CUSTOM.includes(cur);
  VLEAD=own?0:1.0;caud.src=own?base+'.wav':`../../videos/${cur}-${pose}.mp4`;caud.poster='';
- caud.classList.toggle('audio',own);$('c3wrap').hidden=!own;$('simbar').hidden=!own;SIMD=null;
+ caud.classList.toggle('audio',own);$('c3wrap').hidden=!own;SIMD=null;
  if(own){const id=cur;SIMD=await Duck3D.loadSim(`../../carols/${id}/${id}.sim`);if(id!==cur)return;pollSim();
   c3d().then(d=>{if(!d)return;d.pose(pose);if(SIMD)d.sim(SIMD[pose],SIMD.fps,0);else d.sim(null).at([],0).snap()})}
  document.querySelector('.vcap').textContent=own?"One of your own carols, on Pollen's 3D Microduck while the duck's song plays.":"Rendered in Isaac Sim from Pollen's simulator, with Pollen's official policies playing this carol's files.";
@@ -541,19 +537,12 @@ caud.addEventListener('seeked',()=>{setDuck(songT());if(C3&&!SIMD)C3.then(d=>d&&
 /* your own carols on Pollen's simulator (start.py runs tools/sim/run_all.sh, then tools/sim/motion.py) */
 let simPoll=0;
 function simUI(job){
- const msg=$('simmsg'),go=$('simgo');clearTimeout(simPoll);
- const mine=job&&job.id===cur;
- if(mine&&job.state==='running'){msg.textContent=`Pollen's simulator is running it, in real time: ${job.step||'starting'}…`;go.hidden=true;simPoll=setTimeout(pollSim,2000);return}
- if(mine&&job.state==='error'){msg.textContent='The simulator could not run it: '+job.error;go.hidden=false;go.textContent='Try again';return}
- go.textContent="Run it on Pollen's simulator";
- if(SIMD){msg.textContent="What Pollen's simulator did with it: robotd and the official RL policies, with MuJoCo physics.";go.hidden=false;go.textContent='Run it again'}
- else{msg.textContent="Not simulated yet, so the duck follows the files directly, smoothed as robotd smooths them.";go.hidden=false}
+ clearTimeout(simPoll);
+ if(job&&job.id===cur&&job.state==='running')simPoll=setTimeout(pollSim,3000);
  $('c3note').textContent=SIMD?"Pollen's simulator · official policies · drag to turn":"Pollen's Microduck model · drag to turn"}
 async function pollSim(){let j=null;try{j=await (await fetch('/api/simulate')).json()}catch(e){}
  if(j&&j.id===cur&&j.state==='done'){SIMD=await Duck3D.loadSim(`../../carols/${cur}/${cur}.sim?${Date.now()}`);setDuck(songT())}
  simUI(j)}
-$('simgo').addEventListener('click',async()=>{const r=await fetch('/api/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cur})}).catch(()=>null);
- const j=r?await r.json().catch(()=>null):null;if(!r||!r.ok){simUI({id:cur,state:'error',error:j&&j.error||'the app server did not answer'});return}simUI(j)});
 caud.addEventListener('pause',()=>setDuck(songT()));
 let lastCW=0;const cro=new ResizeObserver(()=>{const w=mchart.parentNode.clientWidth;if(w&&w!==lastCW){lastCW=w;drawChart()}});cro.observe(mchart.parentNode);
 
@@ -692,7 +681,7 @@ function changed(light){save();cache=null;if(savedAs){$('saved').hidden=true;$('
 
 /* from a recording: the converter in start.py listens to it */
 async function detect(file){
- const m=$('detmsg');m.textContent='Listening to '+file.name+'…';flow(1);savedAs=null;$('saved').hidden=true;
+ const m=$('detmsg');m.textContent='Listening to '+file.name+' for its tune and its words…';flow(1);savedAs=null;$('saved').hidden=true;
  try{
   const r=await fetch('/api/detect',{method:'POST',headers:{'X-Filename':encodeURIComponent(file.name).replace(/%/g,'_')},body:file});
   const j=await r.json().catch(()=>({error:'The app server did not answer. Start it with: python3 start.py'}));
@@ -702,7 +691,7 @@ async function detect(file){
   st.chords={};j.chords.forEach((c,i)=>st.chords[i]=c);st.words=j.words;
   st.title=file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
   fill();changed();
-  m.textContent=`Heard ${j.notes.length} notes · ${j.bpm} beats a minute · ${j.bpb} beats a bar · key of ${j.key}.`;
+  m.textContent=`Heard ${j.notes.length} notes · ${j.bpm} beats a minute · ${j.bpb} beats a bar · key of ${j.key}`+(j.heard?' · and the words.':'. No words heard, so it sings "la": type the words over them.');
   flow(2);await makeAndSave();
  }catch(e){flow(0);m.textContent=location.protocol==='file:'?'Open this page with python3 start.py to use recordings.':'Could not read it: '+e.message}
 }

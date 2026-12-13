@@ -39,8 +39,9 @@ The app has three tabs:
   saving a carol also runs it there, in real time: robotd and the official RL policies drive the duck in MuJoCo,
   and the 3D duck then replays what it really did, balance and all. Without it, the duck follows the files,
   smoothed as robotd smooths them.
-  To try it, upload `twinkle-words.wav` from the top folder (the duck's voice singing Twinkle Twinkle) and paste
-  the words from `twinkle-words.txt` next to it.
+  The words are heard too, with Whisper large-v3-turbo on this computer (see `tools/generator/wav2song.py` to
+  fetch it once); with no words heard, each note gets "la". To try it, upload `twinkle-words.wav` from the top
+  folder: the duck sings Twinkle Twinkle while a voice says the words (`twinkle-words.txt`).
 
 Everything runs on your computer. Stop the app with Ctrl+C.
 

@@ -196,7 +196,7 @@ def quantize(notes, bpm):
             if e - s > q[-1]['len']:
                 q[-1].update(m=round(m), len=e - s)
             continue
-        q.append({'b': b, 'm': round(m), 'len': e - s})
+        q.append({'b': b, 'm': round(m), 'len': e - s, 't': s})
     for i, n in enumerate(q):
         n['d'] = q[i + 1]['b'] - n['b'] if i + 1 < len(q) else max(1.0, round(n['len'] / beat * 2) / 2)
     return q
@@ -316,6 +316,132 @@ def words_for(q, bpb, pick, given):
     return ' '.join(out)
 
 
+# ---------- the words: heard with a speech model, then fitted to the notes ----------
+# Whisper large-v3-turbo hears sung words best of the open models (Parakeet is faster on speech but drops sung
+# lines). It runs on this computer, from the Hugging Face cache; nothing is downloaded while you use the app:
+#   python3 -c "from huggingface_hub import snapshot_download as d; d('openai/whisper-large-v3-turbo', allow_patterns=['*.json','*.txt','model.safetensors'])"
+# DUCK_STT names another model folder. Without one (or without torch and transformers) the words stay "la".
+STT_MODELS = ('openai/whisper-large-v3-turbo', 'openai/whisper-large-v3', 'openai/whisper-small.en', 'openai/whisper-base.en')
+FAKE = re.compile(r"^(thank you|thanks for watching|the end|subtitles by|you)\W*$", re.I)   # what Whisper says to silence
+_stt = None
+
+
+def stt():
+    """The speech model, loaded once: (pipeline, its name), or (None, why not)."""
+    global _stt
+    if _stt is None:
+        import glob, os
+        os.environ.setdefault('HF_HUB_OFFLINE', '1')
+        os.environ.setdefault('TRANSFORMERS_VERBOSITY', 'error')
+        hub = os.path.join(os.environ.get('HF_HOME', os.path.expanduser('~/.cache/huggingface')), 'hub')
+        want = [os.environ['DUCK_STT']] if os.environ.get('DUCK_STT') else \
+            [p for m in STT_MODELS for p in sorted(glob.glob(os.path.join(hub, 'models--' + m.replace('/', '--'), 'snapshots', '*')))
+             if os.path.exists(os.path.join(p, 'config.json'))]
+        if not want:
+            _stt = (None, 'no speech model in the Hugging Face cache (see wav2song.py)')
+            return _stt
+        try:
+            import torch
+            from transformers import pipeline
+            gpu = torch.cuda.is_available()
+            _stt = (pipeline('automatic-speech-recognition', model=want[0], device=0 if gpu else -1,
+                             dtype=torch.float16 if gpu else torch.float32), want[0].split('models--')[-1].split('/')[0])
+        except Exception as e:                                  # no torch, no transformers, a broken model
+            _stt = (None, f'{type(e).__name__}: {e}')
+    return _stt
+
+
+def syllabify(word):
+    """English syllables, by rule: one per vowel group (a final silent e is not one), split before a single
+    consonant and after the first of several ("twin-kle", "a-bove", "won-der")."""
+    core = re.sub(r"[^A-Za-z']", '', word)
+    low = core.lower()
+    groups = [m.span() for m in re.finditer(r"[aeiouy]+" if low[:1] != 'y' else r"(?<=.)[aeiouy]+|^y[aeiou]*", low)]
+    if len(groups) > 1 and low.endswith('e') and groups[-1] == (len(low) - 1, len(low)) and not re.search(r'[^aeiou]le$', low):
+        groups.pop()
+    if len(groups) < 2:
+        return [word]
+    cuts = []
+    for (a, b), (c, d) in zip(groups, groups[1:]):
+        n = c - b
+        cuts.append(b if n == 0 else c - 1 if n == 1 else (b + 1 if low[c - 2:c] not in ('ch', 'sh', 'th', 'ph', 'wh', 'ck') else c - 2))
+    # put the punctuation back on the ends
+    lead, tail = re.match(r"^[^A-Za-z']*", word).group(), re.search(r"[^A-Za-z']*$", word).group()
+    parts, prev = [], 0
+    for c in cuts + [len(core)]:
+        parts.append(core[prev:c]); prev = c
+    parts = [p for p in parts if p]
+    parts[0], parts[-1] = lead + parts[0], parts[-1] + tail
+    return parts
+
+
+def find_words(x, q, bpm):
+    """The words of the recording, one syllable per note in songs.js marks ("Twin- kle, twin- kle, ... / ..."),
+    or None when no words are heard (a hum, an instrument, a voice the model cannot follow)."""
+    pipe, _ = stt()
+    if pipe is None or not q:
+        return None
+    r = pipe({'raw': x.astype(np.float32), 'sampling_rate': SR}, return_timestamps='word',
+             generate_kwargs={'language': 'en', 'task': 'transcribe'})
+    beat = 60 / bpm
+    tn = np.array([n['t'] for n in q])
+    end = tn[-1] + q[-1]['d'] * beat
+    words = []
+    for c in r.get('chunks', []):
+        w, (s, e) = c['text'].strip(), c['timestamp']
+        e = e if e is not None else s
+        if not w or s is None or s < tn[0] - 1.0 or s > end - 0.15:   # nothing sung after the last note
+            continue
+        words.append((w, s, max(e, s + 0.05)))
+    for L in (4, 3, 2, 1):                                     # "Thank you." after the last note: not sung
+        if len(words) >= L and FAKE.match(' '.join(w for w, _, _ in words[-L:])) and words[-L][1] > tn[-1] + 0.3:
+            del words[-L:]
+            break
+    syl = []                                                    # (text, time, word index, last of its word)
+    for i, (w, s, e) in enumerate(words):
+        ps = syllabify(w)
+        for k, p in enumerate(ps):
+            syl.append([p, s + (e - s) * k / len(ps), i, k == len(ps) - 1])
+    N = len(q)
+    if len(syl) < 0.4 * N:                                      # too little to be the song's words
+        return None
+    while len(syl) > N:                                         # more syllables than notes: join within a word
+        pairs = [j for j in range(len(syl) - 1) if syl[j][2] == syl[j + 1][2]]
+        if not pairs:
+            syl.pop(); continue
+        j = min(pairs, key=lambda j: syl[j + 1][1] - syl[j][1])     # the two sung closest together
+        syl[j] = [syl[j][0] + syl[j + 1][0], syl[j][1], syl[j][2], syl[j + 1][3]]
+        del syl[j + 1]
+    # each syllable starts on one note, in order; the notes between are held (~). The starts are the
+    # ones nearest in time to when each syllable is sung.
+    S, INF = len(syl), 1e18
+    ts = np.array([s[1] for s in syl])
+    cost = np.full((S, N), INF)
+    back = np.zeros((S, N), int)
+    cost[0, 0] = abs(tn[0] - ts[0])
+    for k in range(1, S):
+        best, arg = INF, -1
+        for n in range(k, N - (S - 1 - k)):
+            if cost[k - 1, n - 1] < best:
+                best, arg = cost[k - 1, n - 1], n - 1
+            cost[k, n] = best + abs(tn[n] - ts[k])
+            back[k, n] = arg
+    n = int(np.argmin(cost[S - 1]))
+    start = [0] * S
+    for k in range(S - 1, -1, -1):
+        start[k] = n
+        n = back[k, n]
+    out = []
+    for k in range(S):
+        text, _, _, last = syl[k]
+        out.append(text if last else text + '-')
+        nxt = start[k + 1] if k + 1 < S else N
+        out += ['~'] * (nxt - start[k] - 1)
+        if last and re.search(r'[.!?;]$', text) and k + 1 < S:
+            out.append('/')
+    return ' '.join(out)
+
+
 def count_syllables(text):
     return sum(1 for t in text.split() if t != '/')
 
@@ -340,30 +466,42 @@ def add_to_songs(sid, text):
     p.write_text(s[:end] + text + s[end:])
 
 
-def analyze(path, bpm=None):
+def analyze(path, bpm=None, words=True):
     """Everything the song maker page needs, as plain data."""
-    q, bpm, bpb, pick, key = detect(load(path), bpm)
+    x = load(path)
+    q, bpm, bpb, pick, key = detect(x, bpm)
+    heard = None
+    if words:
+        try:
+            heard = find_words(x, q, bpm)
+        except Exception as e:                                  # the tune still counts without the words
+            print('words:', type(e).__name__, e, file=sys.stderr)
     return {'notes': [{'m': int(n['m']), 'b': float(n['d'])} for n in q], 'bpm': int(bpm), 'bpb': int(bpb),
             'pickup': float(pick), 'key': spell(key, key), 'chords': find_chords(q, key, bpb, pick),
-            'words': words_for(q, bpb, pick, None)}
+            'words': heard or words_for(q, bpb, pick, None), 'heard': bool(heard), 'stt': stt()[1] if words else None}
 
 
 def main():
     ap = argparse.ArgumentParser(description='Turn a recording of a tune into a songs.js entry.')
     ap.add_argument('audio', help='a WAV file (other formats need ffmpeg)')
     ap.add_argument('--title', help='song title (default: the file name)')
-    ap.add_argument('--words', help='the words, one syllable per note ("Twin- kle twin- kle ..."); default "la"s')
+    ap.add_argument('--words', help='the words, one syllable per note ("Twin- kle twin- kle ..."); default: heard in the recording, else "la"s')
+    ap.add_argument('--no-words', action='store_true', help='do not listen for the words ("la" for each note)')
     ap.add_argument('--credit', default='', help='who wrote it')
     ap.add_argument('--bpm', type=int, help='use this speed instead of detecting it')
     ap.add_argument('--add', action='store_true', help='add the entry to the end of songs.js')
     a = ap.parse_args()
 
     try:
-        q, bpm, bpb, pick, key = detect(load(a.audio), a.bpm)
+        x = load(a.audio)
+        q, bpm, bpb, pick, key = detect(x, a.bpm)
     except ValueError as e:
         sys.exit(str(e))
     title = a.title or pathlib.Path(a.audio).stem.replace('_', ' ').replace('-', ' ').title()
-    words = words_for(q, bpb, pick, a.words)
+    heard = None if a.words or a.no_words else find_words(x, q, bpm)
+    if not a.words and not a.no_words:
+        print('Words: ' + ('heard with ' + stt()[1] if heard else 'none heard (' + stt()[1] + '), "la" for each note'), file=sys.stderr)
+    words = heard or words_for(q, bpb, pick, a.words)
     sid, text = entry(q, bpm, bpb, pick, key, title, words, a.credit or 'Recorded tune')
 
     print(f"Found {len(q)} notes · {bpm} bpm · {bpb} beats a bar" + (f", {fmt(pick)} before the first" if pick else '')

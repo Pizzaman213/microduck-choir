@@ -272,6 +272,22 @@ def remove_carol(sid):
     return {'id': sid}
 
 
+def warm_words():
+    """Load the speech model and run it once on silence, so your first upload hears its words in seconds:
+    the first run on a GPU builds its kernels, which takes up to a minute."""
+    try:
+        import numpy as np, wav2song
+        pipe, why = wav2song.stt()
+        if pipe is None:
+            print(f'Words: {why}; recordings get "la" for each note.')
+            return
+        pipe({'raw': np.zeros(wav2song.SR * 8, np.float32), 'sampling_rate': wav2song.SR}, return_timestamps='word',
+             generate_kwargs={'language': 'en', 'task': 'transcribe'})
+        print(f'Words: {why} is ready.')
+    except Exception as e:
+        print(f'Words: off ({type(e).__name__}: {e})')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--port', type=int, default=8000)
@@ -288,6 +304,7 @@ def main():
         sys.exit(f'No free port from {a.port} to {a.port + 19}')
     url = f'http://localhost:{port}/'
     print(f'Microduck Carols is open at {url}  (Ctrl+C to stop)')
+    threading.Thread(target=warm_words, daemon=True).start()
     if not a.no_browser:
         threading.Timer(0.5, webbrowser.open, [url]).start()
     try:
