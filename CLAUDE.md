@@ -16,6 +16,8 @@ and music video they came from are on the `isaac-studio` branch; never merge bet
 - `dances/`: `dance.py`, a robotd client that plays a dance with real steps (an emotion cannot walk), and
   `jingle-bells-dance/` (the stand pack's keyframes plus a step plan, and its WAV). Built by
   `tools/generator/make_dance.py`; `duck-dubstep/` the same for the studio's Duck dubstep (`make_dubstep.py`). Each has a `.svg` timeline (`tools/generator/dance_chart.py`) and a `.gif` preview for the README. Tried with `tools/sim/dance_sim.sh` (no fall, ends near its start).
+- `tools/generator/wav2song.py`: a recording of a tune (one voice or instrument) to a `songs.js` entry: notes, bpm,
+  meter and pickup, key, chords per bar (numpy only; words come from `--words`).
 - `tools/check.py`: every file against what robotd and the chorale accept.
 
 After changing anything in `tools/generator/`: rebuild (`python3 tools/generator/export_packs.py carols/`),

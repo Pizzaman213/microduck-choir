@@ -180,6 +180,26 @@ Every song is one entry in the `SONGS` list in `tools/generator/songs.js`. Add y
 `export_packs.py` makes its sit and stand packs and its choir MIDI, and adds it to `order.json` and
 `titles.json`.
 
+### The quick way: from a recording
+
+Sing, hum or whistle the tune (or play it on one instrument), save it as a WAV, and let the converter write
+the entry:
+
+```bash
+python3 tools/generator/wav2song.py my-tune.wav --title "My Tune" --words "Hel- lo there, lit- tle duck" --add
+```
+
+It hears the notes and how long each one lasts, the speed, the beats in a bar (and a pickup), the key and a
+chord for each bar, then adds the song to `songs.js`. It can't hear words: give them with `--words`, one
+syllable per note, or each note gets "la" for you to replace. Leave out `--add` to only print the entry.
+`--bpm 100` sets the speed yourself. It needs only numpy.
+
+Use one voice or one instrument, with each note clearly sung or played; a full mix with drums or backing
+won't work. Check the result in the songbook page (step 2 below): quick repeated notes can merge into one,
+and the chords are a starting point. Then carry on from step 3.
+
+### By hand
+
 1. **Add an entry** to `SONGS` in `tools/generator/songs.js`. Its place in the list is its place in the
    songbook and in `./install.sh all`.
 
