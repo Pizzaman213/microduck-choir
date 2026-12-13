@@ -8,7 +8,7 @@
 It only listens on this computer (127.0.0.1). Everything runs here: the duck voice in the browser, and the
 recording converter (tools/generator/wav2song.py, needs numpy) in this script. Stop it with Ctrl+C.
 """
-import argparse, base64, functools, http.server, json, pathlib, re, shutil, subprocess, sys, tempfile, threading, webbrowser
+import argparse, base64, functools, http.server, json, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, webbrowser
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / 'tools' / 'generator'))
@@ -25,6 +25,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
+        if self.path.startswith('/api/simulate'):
+            return self.reply(200, SIM.status())
         if self.path in ('/', '/index.html'):
             self.send_response(302)
             self.send_header('Location', APP)
@@ -87,6 +89,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         try:
             if self.path.startswith('/api/save'):
                 return self.reply(200, save_carol(json.loads(self.body())))
+            if self.path.startswith('/api/simulate'):
+                return self.reply(200, SIM.start(json.loads(self.body())['id']))
             if self.path.startswith('/api/remove'):
                 return self.reply(200, remove_carol(json.loads(self.body())['id']))
         except (ValueError, KeyError, json.JSONDecodeError) as e:
@@ -158,6 +162,7 @@ def save_carol(req):
         raise ValueError('That is not a song entry.')
     d = CAROLS / sid
     d.mkdir(exist_ok=True)
+    (d / f'{sid}.sim').unlink(missing_ok=True)          # the old recording no longer matches the new files
     for name, data in files.items():
         (d / name).write_bytes(base64.b64decode(data) if not name.endswith('.json') else data.encode())
     s = SONGS.read_text()
@@ -181,6 +186,69 @@ def save_carol(req):
     r = subprocess.run([sys.executable, str(ROOT / 'tools' / 'check.py')], capture_output=True, text=True)
     mine = [l.strip() for l in r.stdout.splitlines() if f' {sid}' in l]
     return {'id': sid, 'checks': mine, 'ok': bool(mine) and all(l.startswith('ok') for l in mine)}
+
+
+class Sim:
+    """Your own carol on Pollen's simulator, as tools/sim/run_all.sh tries every carol: robotd (with its own
+    smoothing) and the official RL policies drive two ducks in MuJoCo, one singing the sit pack, one the stand
+    pack. tools/sim/motion.py then saves what they did as carols/<id>/<id>.sim, which the 3D duck replays.
+    Needs Pollen's microduck (MDK, Rust) and microduck_rl (RL, with its .venv) checkouts. One run at a time, in
+    real time: about the song's length plus a minute."""
+    def __init__(self):
+        self.lock, self.job = threading.Lock(), {'state': 'idle'}
+
+    def status(self):
+        with self.lock:
+            return dict(self.job)
+
+    def start(self, sid):
+        if not ID.match(sid) or not (CAROLS / sid / f'{sid}-sit.json').exists():
+            raise ValueError(f'No carol "{sid}".')
+        mdk = pathlib.Path(os.environ.get('MDK', pathlib.Path.home() / 'microduck'))
+        rl = pathlib.Path(os.environ.get('RL', pathlib.Path.home() / 'microduck_rl'))
+        py = os.environ.get('PY') or str(rl / '.venv' / 'bin' / 'python')
+        if not (mdk / 'Cargo.toml').exists() or not pathlib.Path(py).exists():
+            raise ValueError("Pollen's simulator isn't set up here: it needs the microduck and microduck_rl "
+                             'checkouts (set MDK and RL), see tools/sim/run_all.sh.')
+        with self.lock:
+            if self.job.get('state') == 'running':
+                if self.job['id'] == sid:
+                    return dict(self.job)
+                raise ValueError(f'The simulator is busy with "{self.job["id"]}": try again when it is done.')
+            self.job = {'state': 'running', 'id': sid, 'step': 'starting'}
+        threading.Thread(target=self.run, args=(sid, mdk, rl, py), daemon=True).start()
+        return self.status()
+
+    def run(self, sid, mdk, rl, py):
+        state = pathlib.Path.home() / '.cache' / 'carol-sim-app'
+        env = dict(os.environ, NO_RENDER='1', POSE='duet', PORT='7821', DUCK_SIM_STATE=str(state), MDK=str(mdk),
+                   RL=str(rl), PY=py)
+        try:
+            p = subprocess.Popen(['bash', str(ROOT / 'tools' / 'sim' / 'run_all.sh'), str(CAROLS / sid),
+                                  str(state / 'out')], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            tail = []
+            for line in p.stdout:
+                line = line.strip()
+                tail = (tail + [line])[-12:]
+                if line.startswith('== '):
+                    with self.lock:
+                        self.job['step'] = line[3:]
+            if p.wait() != 0:
+                raise RuntimeError('the simulator stopped: ' + ' / '.join(tail[-4:]))
+            if any(l.startswith('!!') for l in tail):
+                raise RuntimeError('a duck fell in the simulator: ' + ' / '.join(l for l in tail if l.startswith('!!')))
+            r = subprocess.run([py, str(ROOT / 'tools' / 'sim' / 'motion.py'), str(state), str(CAROLS)],
+                               capture_output=True, text=True)
+            if r.returncode != 0:
+                raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else 'motion.py failed')
+            with self.lock:
+                self.job = {'state': 'done', 'id': sid, 'step': r.stdout.strip()}
+        except Exception as e:
+            with self.lock:
+                self.job = {'state': 'error', 'id': sid, 'error': str(e)}
+
+
+SIM = Sim()
 
 
 def remove_carol(sid):

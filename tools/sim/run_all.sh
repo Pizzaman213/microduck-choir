@@ -9,7 +9,7 @@
 # POSE=duet (default): two ducks, the left plays the sit pack, the right the stand pack 2 s later.
 # POSE=sit or POSE=stand: every duck (DUCKS of them, default 3) plays that pack at once.
 # PORT (default 7801) and DUCK_SIM_STATE keep two runs apart, so they can go side by side.
-# RENDER_ONLY=1 renders the last run's recording again. Checks: the health lines (50 Hz, 0 missed), no
+# RENDER_ONLY=1 renders the last run's recording again; NO_RENDER=1 only records (tools/sim/motion.py reads it). Checks: the health lines (50 Hz, 0 missed), no
 # "fell" line, and the start times it prints.
 #
 # Needs: MDK = a checkout of pollen-robotics/microduck (Rust, cargo), RL = pollen-robotics/microduck_rl
@@ -117,6 +117,7 @@ json.dump(out, open(f"{S}/starts_all.json", "w"))
 PY
 
 fi
+[ "${NO_RENDER:-0}" = 1 ] && { echo "== done (NO_RENDER: recording in $S/traj_all.npz, starts in $S/starts_all.json)"; exit 0; }
 echo "== render and add the sound"
 F=$(fc-match -f '%{file}' "DejaVu Sans" 2>/dev/null || echo /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf)
 FPS=${FPS:-30}

@@ -5,7 +5,8 @@
  *   duck.set({neck, head_pitch, head_yaw, head_roll, body_pitch, body_z, mouth})   // a keyframe's fields
  *   duck.at(keyframes, t)                           // the keyframes' pose at time t (s), as robotd blends them
  *
- * Head values are the same head command a carol's keyframes hold (radians, head_pitch > 0 is beak down), added
+ * duck.sim(take, fps, t) instead replays what Pollen's simulator recorded for a carol (robotd, the official
+ * policies, MuJoCo): the whole body. Without one, head values are the same head command a carol's keyframes hold (radians, head_pitch > 0 is beak down), added
  * to the pose's joints; the mouth is 0..1, mapped as duck-control does (-5° closed, 30° open). It is kinematic:
  * the joints go where the command says, with no physics and no walking policy. Drag to turn the duck.
  */
@@ -104,19 +105,50 @@ void main(){
 
     const jointsOf = model.bodies.map(() => []);
     for (const j of model.joints) jointsOf[j.body].push(j);
-    let posture = 'STAND', cmd = {}, yaw = opts.yaw ?? 0.65, pitch = opts.pitch ?? 0.2, queued = false;
+    let posture = 'STAND', yaw = opts.yaw ?? 0.65, pitch = opts.pitch ?? 0.2, queued = false;
+    let simq = null, look = null;
+
+    /* Smoothing as on the robot: robotd low-passes each head command at 50 Hz (alpha 0.5, the value the
+       policies were trained with), then the servos follow it with a lag (here a second low-pass, alpha 0.3 a
+       tick, about 50 ms). Sitting down and standing up blend over about a second and a half. */
+    const FIELDS = ['neck', 'head_pitch', 'head_yaw', 'head_roll', 'body_pitch', 'body_z', 'mouth'];
+    const want = { mouth: 0.1 }, lp = { mouth: 0.1 }, cur = { mouth: 0.1 };
+    let sitW = 0, sitWant = 0, last = 0, ticking = false;
+    function step(now) {
+      const n = Math.min(50, Math.max(1, Math.round((now - last) / 20))); last = now;
+      let moving = false;
+      for (let k = 0; k < n; k++) {
+        for (const f of FIELDS) {
+          const w = want[f] || 0;
+          lp[f] = (lp[f] || 0) + 0.5 * (w - (lp[f] || 0));
+          cur[f] = (cur[f] || 0) + 0.3 * (lp[f] - (cur[f] || 0));
+          if (Math.abs(cur[f] - w) > 1e-4) moving = true;
+        }
+        sitW += Math.max(-0.0133, Math.min(0.0133, sitWant - sitW));
+        if (sitW !== sitWant) moving = true;
+      }
+      draw();
+      if (moving && !simq) requestAnimationFrame(step); else ticking = false;
+    }
+    const kick = () => { if (simq) return redraw(); if (!ticking) { ticking = true; last = performance.now() - 20; requestAnimationFrame(step) } };
 
     function bodyMatrices() {
-      const P = model.poses[posture], q = {};
-      for (const [k, v] of Object.entries(P.joints)) q[k] = v;
-      q.neck_pitch += cmd.neck || 0; q.head_pitch += cmd.head_pitch || 0;
-      q.head_yaw += cmd.head_yaw || 0; q.head_roll += cmd.head_roll || 0;
-      q.mouth = MOUTH_CLOSED + Math.min(1, Math.max(0, cmd.mouth ?? 0.1)) * (MOUTH_OPEN - MOUTH_CLOSED);
+      const S = model.poses.STAND, Si = model.poses.SIT, q = {}, u = sitW * sitW * (3 - 2 * sitW);
+      let root;
+      if (simq) {
+        model.joints.forEach(j => { q[j.name] = simq[j.qpos] });
+        root = mul(T(simq[0], simq[1], simq[2]), Q([simq[3], simq[4], simq[5], simq[6]]));
+      } else {
+        for (const k of Object.keys(S.joints)) q[k] = S.joints[k] + (Si.joints[k] - S.joints[k]) * u;
+        q.neck_pitch += cur.neck || 0; q.head_pitch += cur.head_pitch || 0;
+        q.head_yaw += cur.head_yaw || 0; q.head_roll += cur.head_roll || 0;
+        q.mouth = MOUTH_CLOSED + Math.min(1, Math.max(0, cur.mouth ?? 0.1)) * (MOUTH_OPEN - MOUTH_CLOSED);
+        root = mul(T(0, 0, S.root[2] + (Si.root[2] - S.root[2]) * u + (cur.body_z || 0)), axisAngle([0, 1, 0], cur.body_pitch || 0));
+      }
       const W = [];
       model.bodies.forEach((b, i) => {
         if (i === 0) { W.push(I()); return }
-        let m = i === 1 ? mul(T(0, 0, P.root[2] + (cmd.body_z || 0)), axisAngle([0, 1, 0], cmd.body_pitch || 0))
-                        : mul(W[b.parent], mul(T(...b.pos), Q(b.quat)));
+        let m = i === 1 ? root : mul(W[b.parent], mul(T(...b.pos), Q(b.quat)));
         for (const j of jointsOf[i]) m = mul(m, mul(T(...j.pos), mul(axisAngle(j.axis, q[j.name] || 0), T(-j.pos[0], -j.pos[1], -j.pos[2]))));
         W.push(m);
       });
@@ -130,14 +162,16 @@ void main(){
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
-      const tgt = [0.01, 0, posture === 'SIT' ? 0.1 : 0.14], d = (opts.dist || 0.62) * Math.max(1, 0.9 * canvas.clientHeight / canvas.clientWidth);
+      const W = bodyMatrices(), h0 = simq ? Math.min(0.14, Math.max(0.1, W[1][14] + 0.02)) : 0.14 - 0.04 * sitW * sitW * (3 - 2 * sitW);
+      const goal = [W[1][12] + 0.01, W[1][13], h0];
+      look = !look || !simq ? goal : look.map((v, i) => v + (goal[i] - v) * 0.06);
+      const tgt = look, d = (opts.dist || 0.62) * Math.max(1, 0.9 * canvas.clientHeight / canvas.clientWidth);
       const eye = [tgt[0] + d*Math.cos(pitch)*Math.cos(yaw), tgt[1] + d*Math.cos(pitch)*Math.sin(yaw), tgt[2] + d*Math.sin(pitch)];
       gl.uniformMatrix4fv(U('P'), false, persp(0.6, w / h, 0.02, 5));
       gl.uniformMatrix4fv(U('V'), false, lookAt(eye, tgt, [0, 0, 1]));
       gl.uniform3fv(U('eye'), eye);
       const at = b => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aN);
         gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 24, 12) };
-      const W = bodyMatrices();
       /* the floor, under the duck's feet */
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform1f(U('floor_'), 1); gl.uniform2f(U('foot'), W[1][12] + 0.005, W[1][13]);
@@ -161,10 +195,20 @@ void main(){
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
     new ResizeObserver(redraw).observe(canvas);
 
-    const FIELDS = ['neck', 'head_pitch', 'head_yaw', 'head_roll', 'body_pitch', 'body_z', 'mouth'];
     const api = {
-      pose(p) { posture = p === 'SIT' || p === 'sit' ? 'SIT' : 'STAND'; redraw(); return api },
-      set(c) { cmd = { ...c }; redraw(); return api },
+      pose(p) { posture = p === 'SIT' || p === 'sit' ? 'SIT' : 'STAND'; sitWant = posture === 'SIT' ? 1 : 0; kick(); return api },
+      set(c) { for (const f of FIELDS) want[f] = c[f] ?? (f === 'mouth' ? 0.1 : 0); kick(); return api },
+      /* jump straight to a pose, without the smoothing (a new carol, a seek) */
+      snap() { for (const f of FIELDS) { lp[f] = cur[f] = want[f] || 0 } sitW = sitWant; draw(); return api },
+      /* replay a simulator recording (Duck3D.loadSim): the whole body, every joint, at time t (s) */
+      sim(take, fps, t) {
+        if (!take) { simq = null; look = null; kick(); return api }
+        const n = take.length / 22, x = Math.max(0, Math.min(n - 1, t * fps)), i = Math.floor(x), j = Math.min(n - 1, i + 1), a = x - i;
+        const q = new Float64Array(22);
+        for (let c = 0; c < 22; c++) { const s = c >= 3 && c < 7 ? 32767 : 1e4; q[c] = (take[i*22+c] * (1 - a) + take[j*22+c] * a) / s }
+        const l = Math.hypot(q[3], q[4], q[5], q[6]) || 1; for (let c = 3; c < 7; c++) q[c] /= l;
+        simq = q; redraw(); return api;
+      },
       at(kf, t) {
         if (!kf || !kf.length) return api.set({});
         let i = 0; while (i < kf.length - 1 && kf[i + 1].t <= t) i++;
@@ -177,5 +221,14 @@ void main(){
     draw();
     return api;
   }
-  window.Duck3D = { create };
+  /* a carol's simulator recording, carols/<id>/<id>.sim (tools/sim/motion.py), or null if it has none */
+  async function loadSim(url) {
+    const r = await fetch(url).catch(() => null);
+    if (!r || !r.ok) return null;
+    const b = await r.arrayBuffer(), dv = new DataView(b);
+    if (b.byteLength < 16 || String.fromCharCode(...new Uint8Array(b, 0, 4)) !== 'DSIM') return null;
+    const fps = dv.getUint16(6, true), ns = dv.getUint32(8, true), nt = dv.getUint32(12, true);
+    return { fps, sit: new Int16Array(b, 16, ns * 22), stand: new Int16Array(b, 16 + ns * 44, nt * 22) };
+  }
+  window.Duck3D = { create, loadSim };
 })();

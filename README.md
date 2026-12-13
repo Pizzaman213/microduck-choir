@@ -35,6 +35,10 @@ The app has three tabs:
   **Remove** takes away your own carols (never the shipped ones). Notes, speed and chords can be fixed by hand
   under the fold-out. The duck on the page is Pollen's Microduck model in 3D (drag to turn it); in the Carols tab
   your own carols play on it, head and beak moving as their files say, since they have no Isaac Sim video.
+  If Pollen's simulator is set up (the `microduck` and `microduck_rl` checkouts, as `tools/sim/run_all.sh` needs),
+  saving a carol also runs it there, in real time: robotd and the official RL policies drive the duck in MuJoCo,
+  and the 3D duck then replays what it really did, balance and all. Without it, the duck follows the files,
+  smoothed as robotd smooths them.
   To try it, upload `twinkle-words.wav` from the top folder (the duck's voice singing Twinkle Twinkle) and paste
   the words from `twinkle-words.txt` next to it.
 

@@ -12,7 +12,10 @@ and music video they came from are on the `isaac-studio` branch; never merge bet
   carols made there are listed in `carols/custom.json`, and only those can be replaced or removed (`/api/remove`).
 - `tools/generator/duck3d.js` draws Pollen's Microduck in WebGL from `duck3d/` (made by `make_duck3d.py` with
   microduck_rl's venv: MuJoCo reads scene_walk.xml; meshes CC BY-NC-SA, see `duck3d/LICENSE.md`). Kinematic only:
-  keyframe head values are added to the STAND/SIT joints, the mouth maps to -5°..30°.
+  keyframe head values are added to the STAND/SIT joints, the mouth maps to -5°..30°. Smoothed like robotd (head low-pass 0.5 a
+  50 Hz tick, then a servo lag). `duck.sim()` replays `carols/<id>/<id>.sim` instead: what Pollen's simulator did,
+  written by `tools/sim/motion.py` from a duet run (`run_all.sh` with `NO_RENDER=1`). `start.py` runs that for your
+  own carols (`/api/simulate`, state in `~/.cache/carol-sim-app`, port 7821), and after every save.
 - `videos/`: the Isaac Sim renders at 720p (`<id>-stand.mp4`, `<id>-sit.mp4`, `dance-<id>.mp4`), made from the
   `renders/carol-sim-*.zip` on `isaac-studio`. Each starts 1.0 s before its carol's WAV; the app's Carols tab relies on it.
 - `install.sh`: copies carols to a duck (duckctl, or ssh/scp to microduck@192.168.42.1) and restarts robotd.
