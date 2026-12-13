@@ -83,7 +83,28 @@ Pollen's chorale sings a four-part piece across every duck in the room, each pic
    ```
    An added piece is only sung when pinned, so pin it on every duck. Ctrl-C (or `--off`) stops it.
 
-## 5. Try them in Pollen's simulator first (optional)
+## 5. The happy dance: Jingle Bells with real steps
+
+`dances/jingle-bells-dance/` is Jingle Bells sung standing, with dancing between the lines: grooves
+(a bounce and a lean on the spot), slides left and right, a step forward and back, and a full turn on
+the spot. It is **not an emotion**: robotd holds the walk at zero while an emotion plays, so an emotion
+cannot take a step. Instead `dances/dance.py` (Python 3, standard library) runs on the duck as a client,
+like the pad: 50 times a second it sends `robot.move`, `robot.head`, `robot.pose` and `robot.mouth`, and
+it plays the song with `aplay`. It goes through the same policy and safety as the pad; if it stops,
+robotd's deadman stops the walk within half a second.
+
+```bash
+./install.sh jingle-bells-dance          # copies dance.py, the .json and the .wav to ~/dances on the duck
+ssh microduck@192.168.42.1               # press Start on the pad, then:
+python3 ~/dances/dance.py ~/dances/jingle-bells-dance.json
+```
+
+- Give it **about a metre of clear floor** each way. It comes back near where it started.
+- **Ctrl-C** stops it, and the duck stands still with its beak shut. The pad's emergency stop still works.
+- The pad's sticks also send `robot.move`: leave them alone while it dances, or the two fight.
+- `--no-sound` dances without the song; `--device` picks another `aplay` device.
+
+## 6. Try them in Pollen's simulator first (optional)
 
 `tools/sim/run_all.sh` runs the packs on simulated ducks with Pollen's real robotd and official
 policies, then renders a video per carol. See the README.

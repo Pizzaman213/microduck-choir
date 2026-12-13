@@ -13,6 +13,9 @@ and music video they came from are on the `isaac-studio` branch; never merge bet
   keyframe and MIDI writers), and `export_packs.py`, which rebuilds `carols/` with Playwright.
 - `tools/sim/`: runs packs on Pollen's simulator (robotd + official policies, MuJoCo body_server) and
   renders videos. `synccheck.py` checks each beak against its voice.
+- `dances/`: `dance.py`, a robotd client that plays a dance with real steps (an emotion cannot walk), and
+  `jingle-bells-dance/` (the stand pack's keyframes plus a step plan, and its WAV). Built by
+  `tools/generator/make_dance.py`; tried with `tools/sim/dance_sim.sh` (no fall, ends near its start).
 - `tools/check.py`: every file against what robotd and the chorale accept.
 
 After changing anything in `tools/generator/`: rebuild (`python3 tools/generator/export_packs.py carols/`),

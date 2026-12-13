@@ -49,6 +49,21 @@ The emotions are Pollen's emotion format (`robotd/src/emotion.rs`) and stay insi
 limits: head roll under 17°, periodic moves at or under 1.6 Hz, body height within 1 cm. They move the
 duck only through its own standing policy and safety.
 
+## The happy dance
+
+`dances/jingle-bells-dance/` is Jingle Bells with real steps: grooves, slides, a step forward and
+back and a full turn, between the lines. A robotd emotion cannot take steps, so `dances/dance.py` plays it
+on the duck as a client, like the pad. Press Start, then:
+
+```bash
+./install.sh jingle-bells-dance
+ssh microduck@192.168.42.1 python3 dances/dance.py dances/jingle-bells-dance.json
+```
+
+See [docs/robot.md](docs/robot.md#5-the-happy-dance-jingle-bells-with-real-steps). Try it in the simulator
+with `tools/sim/dance_sim.sh dances/jingle-bells-dance/jingle-bells-dance.json out/`. Rebuild it with
+`python3 tools/generator/make_dance.py`.
+
 ## Try them in Pollen's simulator first
 
 `tools/sim/` runs the packs on simulated ducks with Pollen's real `robotd` and official policies in

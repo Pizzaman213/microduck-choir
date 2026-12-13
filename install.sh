@@ -10,11 +10,14 @@
 #   ./install.sh --midi all                   ...and the choir MIDI for each
 #   ./install.sh --host 192.168.1.42 all      a duck on wifi (see docs/robot.md to open wifi ssh)
 #   ./install.sh --dry-run all                print what it would do
+#   ./install.sh jingle-bells-dance           the happy dance (sings and takes real steps): see below
 #
 # It talks to the duck with duckctl when that is installed (duckctl finds the duck itself), otherwise with
 # ssh/scp as microduck@HOST. HOST defaults to 192.168.42.1: the duck's head plugged in over USB-C, the one
 # link a shipping image answers ssh on. Then on the duck: press Start on the pad, and
 #   robotctl robot do jingle-bells-stand      (or jingle-bells-sit)
+# A dance (dances/<id>/) is not an emotion: an emotion cannot take steps. It goes to ~/dances on the duck
+# with dances/dance.py, which plays it:  python3 ~/dances/dance.py ~/dances/jingle-bells-dance.json
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 CAROLS="$HERE/carols"
@@ -24,15 +27,16 @@ while [ $# -gt 0 ]; do
     --host) HOST=$2; shift 2;;
     --midi) MIDI=1; shift;;
     --dry-run|-n) DRY=1; shift;;
-    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
+    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
     all) mapfile -t IDS < <(python3 -c "import json;print('\n'.join(json.load(open('$CAROLS/order.json'))))"); shift;;
     *) IDS+=("$1"); shift;;
   esac
 done
 [ ${#IDS[@]} -gt 0 ] || { echo "Which carols? ./install.sh all, or names from: $(ls "$CAROLS" | grep -v json | tr '\n' ' ')"; exit 2; }
 
-FILES=()
+FILES=(); DANCES=()
 for id in "${IDS[@]}"; do
+  if [ -f "$HERE/dances/$id/$id.json" ]; then DANCES+=("$HERE/dances/$id/$id.json" "$HERE/dances/$id/$id.wav"); continue; fi
   d="$CAROLS/$id"
   [ -f "$d/$id-sit.json" ] || { echo "No carol '$id' in $CAROLS"; exit 2; }
   FILES+=("$d/$id-sit.json" "$d/$id-sit.wav" "$d/$id-stand.json" "$d/$id-stand.wav")
@@ -51,7 +55,16 @@ else
   WHERE="microduck@$HOST"
 fi
 
-echo "== ${#IDS[@]} carol(s) to $WHERE"
+if [ ${#DANCES[@]} -gt 0 ]; then
+  echo "== dance(s) to ~/dances on $WHERE"
+  SSH "mkdir -p dances"
+  if [ -n "${HOST:-}" ] || ! command -v duckctl >/dev/null; then run scp "$HERE/dances/dance.py" "${DANCES[@]}" "microduck@$HOST:dances/"
+  else run duckctl scp "$HERE/dances/dance.py" "${DANCES[@]}" :dances/; fi
+  echo "   on the duck: press Start on the pad, then"
+  for f in "${DANCES[@]}"; do case $f in *.json) echo "   python3 ~/dances/dance.py ~/dances/$(basename "$f")";; esac; done
+  [ ${#FILES[@]} -gt 0 ] || exit 0
+fi
+echo "== $(( ${#IDS[@]} - ${#DANCES[@]} / 2 )) carol(s) to $WHERE"
 COPY "${FILES[@]}"
 names=(); mids=()
 for f in "${FILES[@]}"; do b=$(basename "$f"); case $b in *.mid) mids+=("/tmp/$b");; *) names+=("/tmp/$b");; esac; done
