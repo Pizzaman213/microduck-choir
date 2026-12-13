@@ -20,7 +20,7 @@ from .choir import CACHE, RENDERS
 SIM_DIR = os.path.join(os.path.dirname(os.path.dirname(CACHE)), "carol-isaac")   # Documents/carol-isaac
 PACKS = os.path.join(SIM_DIR, "packs")                                           # <id>-<pose>.wav, titles.json
 MARK = "microduckCarolSim"
-POSES = {"sit": "sitting", "stand": "standing"}
+POSES = {"sit": "sitting", "stand": "standing", "dance": "dancing"}
 OUTFIT_MARK = "microduckCarolOutfit"                 # which clothes the stage's ducks wear (default plain)
 OUTFITS = {"plain": "Plain"}                          # the renders page's tabs, in order
 CAMERA = "/World/Cam"
@@ -36,7 +36,7 @@ def available():
 
 
 def stage_pose(stage):
-    """'sit' or 'stand' when the open stage is one of these, else None."""
+    """'sit', 'stand' or 'dance' when the open stage is one of these, else None."""
     if stage is None:
         return None
     try:
@@ -257,7 +257,7 @@ async def render(pose, which=None, status=lambda m: None, log=lambda m: None, ou
 # ---------------- the renders page: a tab per outfit, the carols in songbook order ----------------
 import re as _re
 
-_NAME = _re.compile(r"^carol-sim-([a-z0-9]+)-(sit|stand)-(\d\d)-(.+)\.mp4$")
+_NAME = _re.compile(r"^carol-sim-([a-z0-9]+)-(sit|stand|dance)-(\d\d)-(.+)\.mp4$")
 
 
 def gallery(renders_dir):
@@ -305,12 +305,17 @@ def gallery_html(renders_dir):
                 by_id[sid] = (n, sid); songs[(n, sid)] = {}
         keys = sorted(by_id.values(), key=lambda k: (seq.index(k[1]) if k[1] in seq else 99, k[0]))
         done = sum(1 for k in keys for p in ("sit", "stand") if songs[k].get(p))
-        cards = "".join(f'<section class="song"><h2>{escape(names.get(sid, sid))}</h2><div class="pair">'
-                        f'{clip(songs[(nn, sid)].get("sit"), "sit")}{clip(songs[(nn, sid)].get("stand"), "stand")}</div></section>'
-                        for nn, sid in keys) or \
+        dances = sum(1 for k in keys if songs[k].get("dance"))
+
+        def card(nn, sid):                                  # a dance, where there is one, below its carol's pair
+            v = songs[(nn, sid)]
+            d = f'<div class="dance">{clip(v["dance"], "dance")}</div>' if v.get("dance") else ""
+            return (f'<section class="song"><h2>{escape(names.get(sid, sid))}</h2><div class="pair">'
+                    f'{clip(v.get("sit"), "sit")}{clip(v.get("stand"), "stand")}</div>{d}</section>')
+        cards = "".join(card(nn, sid) for nn, sid in keys) or \
             '<p class="empty">No carols rendered in this outfit yet. In Isaac: Microduck Choir panel, section 6, Open, then Render.</p>'
         label = OUTFITS.get(o, o.replace("-", " ").capitalize())
-        buttons.append(f'<button role="tab" data-t="{escape(o)}">{escape(label)} <small>{done}/{2 * len(keys)}</small></button>')
+        buttons.append(f'<button role="tab" data-t="{escape(o)}">{escape(label)} <small>{done}/{2 * len(keys)}{f" + {dances} dance" if dances else ""}</small></button>')
         panels.append(f'<div class="panel" role="tabpanel" data-t="{escape(o)}">{cards}</div>')
     if other:
         rows = "".join(f'<li><a href="/renders/{escape(f)}" download>{escape(f)}</a> <small>{mb(f):.1f} MB</small><br>'
@@ -328,13 +333,13 @@ a{{color:#9cd}}[role=tablist]{{display:flex;flex-wrap:wrap;gap:8px;margin-bottom
 [role=tab][aria-selected=true]{{border-color:var(--duck);color:var(--duck)}}[role=tab] small{{color:var(--mut);margin-left:4px}}
 .panel{{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:16px}}.panel[hidden]{{display:none}}
 .song{{background:var(--card);border-radius:16px;padding:14px}}.song h2{{margin:0 0 10px;font-size:18px}}
-.pair{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}.clip{{display:flex;flex-direction:column;gap:4px}}
+.dance{{margin-top:10px}}.dance .clip b{{color:var(--duck)}}.pair{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}.clip{{display:flex;flex-direction:column;gap:4px}}
 .clip b{{font-size:13px;color:var(--mut);font-weight:600}}.clip video{{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px}}
 .clip.none span{{aspect-ratio:16/9;display:grid;place-items:center;border:2px dashed var(--line);border-radius:8px;color:var(--mut)}}
 small{{color:var(--mut)}}.empty{{color:var(--mut)}}.other{{list-style:none;padding:0;display:grid;gap:14px}}.other video{{width:min(100%,640px)}}
 </style>
 <body><div class="wrap"><h1>Microduck carols</h1>
-<p class="sub">One Microduck singing each carol, sitting and standing: recorded in Pollen's simulator (robotd, official policies) and rendered in Isaac Sim.</p>
+<p class="sub">One Microduck singing each carol, sitting and standing (and dancing, with real steps, where there is a dance): recorded in Pollen's simulator (robotd, official policies) and rendered in Isaac Sim.</p>
 <div role="tablist">{"".join(buttons)}</div>{"".join(panels)}</div>
 <script>
 const tabs=[...document.querySelectorAll('[role=tab]')],panels=[...document.querySelectorAll('[role=tabpanel]')];

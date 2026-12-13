@@ -8,6 +8,8 @@ per carol and lays each carol's WAV under it, using the segments this writes.
 
 usage: isaac_usd.py EXPORT_DIR OUT.usd     (EXPORT_DIR from isaac_export.py; needs numpy and pxr)
 env OUTFIT (default plain): the clothes, for the renders page's tabs
+env SOLO_DIST (0.62 m), TGT_Z (0.12 m): one duck's camera distance and the height it looks at; CAM=fixed: one
+duck's camera stays where the duck first faced (for a dance, which turns round)
 writes OUT.usd and OUT.segments.json ([{id, first, frames}], frames on the stage's own clock)"""
 import json, math, os, sys
 import numpy as np
@@ -95,7 +97,10 @@ cam.CreateFocalLengthAttr(40.0); cam.CreateHorizontalApertureAttr(36.0); cam.Cre
 cam.CreateClippingRangeAttr(Gf.Vec2f(0.02, 5000.0))
 cam_op = UsdGeom.Xformable(cam).AddTransformOp()
 HFOV = 2 * math.atan(18.0 / 40.0)
-SOLO_DIST = 0.62                                         # one duck (25 cm) about two thirds of the frame high
+SOLO_DIST = float(os.environ.get("SOLO_DIST", 0.62))     # one duck (25 cm) about two thirds of the frame high
+TGT_Z = float(os.environ.get("TGT_Z", 0.12))             # height the camera looks at
+CAM_FIXED = os.environ.get("CAM") == "fixed"             # one duck: keep facing where it faced at the start
+                                                         # (a dance turns round; a following camera would orbit)
 trunk = bodies.index("trunk_base")
 
 # ---- the carols, back to back ----
@@ -115,14 +120,14 @@ for c in carols:
                     w, x, y, z = map(float, quat[i, di, bi])
                     o.Set(Gf.Quatf(w, x, y, z), tc)
             tr = pos[i, :, trunk]                          # every duck's trunk
-            tgt = np.array([tr[:, 0].mean(), tr[:, 1].mean(), 0.12])
+            tgt = np.array([tr[:, 0].mean(), tr[:, 1].mean(), TGT_Z])
             # Side-on to the line, so the first duck stays on the left and the last on the right. Sitting down
             # and standing up walk and turn the ducks a little every carol; a camera fixed on +x ends up
             # looking at a turned duck side-on, or past one duck at another.
             ab = tr[-1, :2] - tr[0, :2]
             span = float(np.linalg.norm(ab))
             if len(ducks) == 1:                                         # one duck: in front of its face, centred
-                w, x, y, z = map(float, quat[i, 0, trunk])
+                w, x, y, z = map(float, quat[0 if CAM_FIXED else i, 0, trunk])
                 yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
                 f = -np.array([math.cos(yaw), math.sin(yaw)])           # it faces +x in its own frame
                 r = np.array([f[1], -f[0]])
@@ -132,7 +137,7 @@ for c in carols:
                 f = np.array([-r[1], r[0]])                             # where it looks (ducks face +x at the start)
                 dist = max(0.8, (span / 2 + 0.2) / math.tan(HFOV / 2))
             xy = tgt[:2] - 0.98 * dist * f + (0.0 if len(ducks) == 1 else 0.10) * dist * r
-            e = np.array([xy[0], xy[1], 0.12 + dist * 0.16])
+            e = np.array([xy[0], xy[1], TGT_Z + dist * 0.16])
             k = 0.03 * 30 / fps                            # a steady follow; a cut at each carol
             look = tgt if look is None else look + (tgt - look) * k
             eye = e if eye is None else eye + (e - eye) * k

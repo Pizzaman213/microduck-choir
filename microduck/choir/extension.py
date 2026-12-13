@@ -239,6 +239,7 @@ class MicroduckChoirExtension(omni.ext.IExt):
                 with ui.HStack(height=30, spacing=6):
                     ui.Button("Open: all sitting", clicked_fn=lambda: self.sim_open("sit"))
                     ui.Button("Open: all standing", clicked_fn=lambda: self.sim_open("stand"))
+                    ui.Button("Open: dancing", clicked_fn=lambda: self.sim_open("dance"))
                 with ui.HStack(height=30, spacing=6):
                     self._sim_labels, self._sim_ids, self._sim_pick = ["All carols"], [None], None
                     self._sim_frame = ui.Frame(build_fn=self._build_sim_pick)
@@ -663,7 +664,7 @@ class MicroduckChoirExtension(omni.ext.IExt):
         from . import carolsim
         pose = carolsim.stage_pose(omni.usd.get_context().get_stage())
         if not pose:
-            return self._sim_say("Open one first: all sitting or all standing.")
+            return self._sim_say("Open one first: all sitting, all standing or dancing.")
         if self._rendering:
             return self._sim_say("Already rendering.")
         import asyncio

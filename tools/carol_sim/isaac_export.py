@@ -8,7 +8,8 @@ official policies driving it; Isaac only renders the recorded bodies. The duck i
 usage: isaac_export.py RUN_DIR OUT_DIR   (RUN_DIR holds traj_all.npz and starts_all.json; run from RL)
 writes OUT_DIR/duck.npz (meshes, materials, which body each part rides on) and OUT_DIR/<id>.npz per carol
 (body positions and quaternions at FPS, from 1 s before the pack starts to 0.5 s after it ends).
-env: FPS (default 30); HEAD_XML: another export's robot_walk.xml whose head to show (see below)"""
+env: FPS (default 30); HEAD_XML: another export's robot_walk.xml whose head to show (see below); SCENE: the
+body_server scene the run used (default scene.xml; a dance uses scene_backlash.xml, where velstand walks)"""
 import json, os, sys
 import numpy as np, mujoco
 from mjlab_microduck.sim import body_server as bs
@@ -18,10 +19,11 @@ FPS = int(os.environ.get("FPS", 30))
 os.makedirs(out, exist_ok=True)
 tr = np.load(f"{run}/traj_all.npz"); T, Q = tr["t"], tr["q"]
 starts = json.load(open(f"{run}/starts_all.json"))
-NQ = 22                                                   # one duck: free joint (7) + 15 joints
+SCENE = os.environ.get("SCENE") or str(bs.DEFAULT_SCENE)       # the scene the run was recorded in
+NQ = mujoco.MjModel.from_xml_path(SCENE).nq             # one duck: free joint (7) + 15 joints (+ 15 with backlash)
 assert Q.shape[1] % NQ == 0, Q.shape
 N = Q.shape[1] // NQ
-m = bs.World(bs.DEFAULT_SCENE, N).model
+m = bs.World(type(bs.DEFAULT_SCENE)(SCENE), N).model
 assert m.nq == Q.shape[1], (m.nq, Q.shape)
 d = mujoco.MjData(m)
 pre = [bs.duck_prefix(i) for i in range(N)]
